@@ -1,113 +1,107 @@
 <?php
-
-use App\Helpers\SecurityHelper;
-use App\Helpers\SessionHelper;
-
-require_once __DIR__ . '/../admin/helpers/SessionHelper.php';
-require_once __DIR__ . '/../admin/helpers/SecurityHelper.php';
-require_once __DIR__ . '/../model/User.php';
+/**
+ * Controller Xác thực tài khoản (Đăng nhập, Đăng ký, Đăng xuất)
+ */
+include_once __DIR__ . '/../model/Category.php';
+include_once __DIR__ . '/../model/User.php';
 
 class AuthController
 {
-    private User $user;
-
-    public function __construct(PDO $pdo)
+    /**
+     * Hiển thị trang đăng nhập
+     */
+    public function loginForm()
     {
-        $this->user = new User($pdo);
-    }
-
-    // Hiển thị trang đăng nhập
-    public function loginForm(): void
-    {
-        if (!empty($_SESSION['user'])) {
-            header('Location: ' . SecurityHelper::url('/'));
+        if (isLoggedIn()) {
+            header('Location: ' . viewUrl('/'));
             exit;
         }
 
-        $pageTitle = 'Đăng nhập | DTD STORE';
-        $navCategories = [];
+        $pageTitle     = 'Đăng nhập | ' . APP_NAME;
+        $navCategories = getVisibleCategories();
 
-        require __DIR__ . '/../view/client/layout/header.php';
-        require __DIR__ . '/../view/client/auth/login.php';
-        require __DIR__ . '/../view/client/layout/footer.php';
+        include APP_PATH . '/client/layout/header.php';
+        include APP_PATH . '/client/auth/login.php';
+        include APP_PATH . '/client/layout/footer.php';
     }
 
-    // Hiển thị trang đăng ký
-    public function registerForm(): void
+    /**
+     * Hiển thị trang đăng ký
+     */
+    public function registerForm()
     {
-        if (!empty($_SESSION['user'])) {
-            header('Location: ' . SecurityHelper::url('/'));
+        if (isLoggedIn()) {
+            header('Location: ' . viewUrl('/'));
             exit;
         }
 
-        $pageTitle = 'Đăng ký | DTD STORE';
-        $navCategories = [];
+        $pageTitle     = 'Đăng ký | ' . APP_NAME;
+        $navCategories = getVisibleCategories();
 
-        require __DIR__ . '/../view/client/layout/header.php';
-        require __DIR__ . '/../view/client/auth/register.php';
-        require __DIR__ . '/../view/client/layout/footer.php';
+        include APP_PATH . '/client/layout/header.php';
+        include APP_PATH . '/client/auth/register.php';
+        include APP_PATH . '/client/layout/footer.php';
     }
 
-    // Xử lý đăng ký
-    public function register(): void
+    /**
+     * Xử lý đăng ký tài khoản khách hàng mới
+     */
+    public function register()
     {
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            header('Location: ' . SecurityHelper::url('/register'));
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            header('Location: ' . viewUrl('/register'));
             exit;
         }
 
-        if (!SecurityHelper::verifyCsrfToken($_POST['csrf_token'] ?? null)) {
-            http_response_code(403);
-            exit('CSRF không hợp lệ');
+        if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            setFlash('danger', 'Phiên làm việc không hợp lệ, vui lòng thử lại.');
+            header('Location: ' . viewUrl('/register'));
+            exit;
         }
 
-        $fullName = trim($_POST['full_name'] ?? '');
-        $email = trim($_POST['email'] ?? '');
-        $phone = trim($_POST['phone'] ?? '');
-        $address = trim($_POST['address'] ?? '');
-        $password = $_POST['password'] ?? '';
-        $confirmPassword = $_POST['confirm_password'] ?? '';
+        $fullName        = trim((string) ($_POST['full_name'] ?? ''));
+        $email           = mb_strtolower(trim((string) ($_POST['email'] ?? '')), 'UTF-8');
+        $phone           = trim((string) ($_POST['phone'] ?? ''));
+        $address         = trim((string) ($_POST['address'] ?? ''));
+        $password        = (string) ($_POST['password'] ?? '');
+        $confirmPassword = (string) ($_POST['confirm_password'] ?? '');
 
-        if (
-            $fullName === '' ||
-            $email === '' ||
-            $phone === '' ||
-            $password === '' ||
-            $confirmPassword === ''
-        ) {
-            SessionHelper::setFlash('danger', 'Vui lòng nhập đầy đủ thông tin bắt buộc.');
-            header('Location: ' . SecurityHelper::url('/register'));
+        // Kiểm tra dữ liệu đầu vào
+        if ($fullName === '' || $email === '' || $phone === '' || $password === '' || $confirmPassword === '') {
+            setFlash('danger', 'Vui lòng nhập đầy đủ thông tin bắt buộc.');
+            header('Location: ' . viewUrl('/register'));
             exit;
         }
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            SessionHelper::setFlash('danger', 'Email không hợp lệ.');
-            header('Location: ' . SecurityHelper::url('/register'));
+            setFlash('danger', 'Email không hợp lệ.');
+            header('Location: ' . viewUrl('/register'));
             exit;
         }
 
-        if ($this->user->findByEmail($email)) {
-            SessionHelper::setFlash('danger', 'Email đã được sử dụng.');
-            header('Location: ' . SecurityHelper::url('/register'));
+        if (getUserByEmail($email)) {
+            setFlash('danger', 'Email đã được sử dụng.');
+            header('Location: ' . viewUrl('/register'));
             exit;
         }
 
         if (strlen($password) < 6) {
-            SessionHelper::setFlash('danger', 'Mật khẩu phải có ít nhất 6 ký tự.');
-            header('Location: ' . SecurityHelper::url('/register'));
+            setFlash('danger', 'Mật khẩu phải có ít nhất 6 ký tự.');
+            header('Location: ' . viewUrl('/register'));
             exit;
         }
 
         if ($password !== $confirmPassword) {
-            SessionHelper::setFlash('danger', 'Mật khẩu xác nhận không khớp.');
-            header('Location: ' . SecurityHelper::url('/register'));
+            setFlash('danger', 'Mật khẩu xác nhận không khớp.');
+            header('Location: ' . viewUrl('/register'));
             exit;
         }
 
+        // Mã hóa mật khẩu và lưu vào database
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
         try {
-            $result = $this->user->createCustomer(
+            $result = createCustomerUser(
                 $fullName,
                 $email,
                 $passwordHash,
@@ -116,87 +110,106 @@ class AuthController
             );
 
             if ($result) {
-                SessionHelper::setFlash('success', 'Đăng ký thành công. Hãy đăng nhập.');
-                header('Location: ' . SecurityHelper::url('/login'));
+                setFlash('success', 'Đăng ký thành công. Hãy đăng nhập để mua sắm.');
+                header('Location: ' . viewUrl('/login'));
                 exit;
             }
         } catch (PDOException $e) {
-            error_log($e->getMessage());
+            error_log('Lỗi đăng ký: ' . $e->getMessage());
         }
 
-        SessionHelper::setFlash('danger', 'Đăng ký thất bại. Vui lòng thử lại.');
-        header('Location: ' . SecurityHelper::url('/register'));
+        setFlash('danger', 'Đăng ký thất bại. Vui lòng thử lại.');
+        header('Location: ' . viewUrl('/register'));
         exit;
     }
 
-    // Xử lý đăng nhập
-    public function login(): void
+    /**
+     * Xử lý đăng nhập cho cả Customer, Employee và Admin
+     */
+    public function login()
     {
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            header('Location: ' . SecurityHelper::url('/login'));
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            header('Location: ' . viewUrl('/login'));
             exit;
         }
 
-        if (!SecurityHelper::verifyCsrfToken($_POST['csrf_token'] ?? null)) {
-            http_response_code(403);
-            exit('CSRF không hợp lệ');
+        if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            setFlash('danger', 'Phiên làm việc không hợp lệ, vui lòng thử lại.');
+            header('Location: ' . viewUrl('/login'));
+            exit;
         }
 
-        $email = trim($_POST['email'] ?? '');
-        $password = $_POST['password'] ?? '';
+        $email    = trim((string) ($_POST['email'] ?? ''));
+        $password = (string) ($_POST['password'] ?? '');
 
         if ($email === '' || $password === '') {
-            SessionHelper::setFlash('danger', 'Vui lòng nhập email và mật khẩu.');
-            header('Location: ' . SecurityHelper::url('/login'));
+            setFlash('danger', 'Vui lòng nhập email và mật khẩu.');
+            header('Location: ' . viewUrl('/login'));
             exit;
         }
 
-        $user = $this->user->findByEmail($email);
+        $user = getUserByEmail($email);
 
         if (!$user || !password_verify($password, $user['password_hash'])) {
-            SessionHelper::setFlash('danger', 'Email hoặc mật khẩu không chính xác.');
-            header('Location: ' . SecurityHelper::url('/login'));
+            setFlash('danger', 'Email hoặc mật khẩu không chính xác.');
+            header('Location: ' . viewUrl('/login'));
             exit;
         }
 
+        // Kiểm tra tài khoản có đang bị khóa hay không
         $isActive = ($user['status'] === 'hoat_dong' || (int) $user['status'] === 1);
         if (!$isActive) {
-            SessionHelper::setFlash('danger', 'Tài khoản của bạn đã bị khóa.');
-            header('Location: ' . SecurityHelper::url('/login'));
+            setFlash('danger', 'Tài khoản của bạn đã bị khóa.');
+            header('Location: ' . viewUrl('/login'));
             exit;
         }
 
-        SessionHelper::setUser($user);
+        // Lưu thông tin đăng nhập vào SESSION
+        session_regenerate_id(true);
+        $userId = (int) $user['user_id'];
+        $_SESSION['user'] = [
+            'id'        => $userId,
+            'user_id'   => $userId,
+            'full_name' => (string) $user['full_name'],
+            'email'     => (string) $user['email'],
+            'role_id'   => (int) $user['role_id'],
+            'role_name' => (string) $user['role_name'],
+        ];
 
-        SessionHelper::setFlash('success', 'Đăng nhập thành công.');
+        setFlash('success', 'Đăng nhập thành công.');
 
+        // Chuyển hướng theo đúng vai trò tài khoản
         if ($user['role_name'] === 'admin') {
-            header('Location: ' . SecurityHelper::url('/admin'));
+            header('Location: ' . viewUrl('/admin'));
         } elseif ($user['role_name'] === 'employee') {
-            header('Location: ' . SecurityHelper::url('/employee'));
+            header('Location: ' . viewUrl('/employee'));
         } else {
-            header('Location: ' . SecurityHelper::url('/'));
+            header('Location: ' . viewUrl('/'));
         }
-
         exit;
     }
 
-    // Xử lý đăng xuất
-    public function logout(): void
+    /**
+     * Xử lý đăng xuất
+     */
+    public function logout()
     {
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            header('Location: ' . SecurityHelper::url('/'), true, 302);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            header('Location: ' . viewUrl('/'));
             exit;
         }
 
-        if (!SecurityHelper::verifyCsrfToken($_POST['csrf_token'] ?? null)) {
-            http_response_code(403);
-            exit('CSRF không hợp lệ');
+        if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            setFlash('danger', 'Yêu cầu đăng xuất không hợp lệ.');
+            header('Location: ' . viewUrl('/'));
+            exit;
         }
 
-        SessionHelper::logout();
-        SessionHelper::setFlash('success', 'Đã đăng xuất thành công.');
-        header('Location: ' . SecurityHelper::url('/'), true, 302);
+        unset($_SESSION['user']);
+        session_regenerate_id(true);
+
+        setFlash('success', 'Đã đăng xuất thành công.');
+        header('Location: ' . viewUrl('/'));
         exit;
     }
 }

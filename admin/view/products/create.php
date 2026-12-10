@@ -1,14 +1,13 @@
 <?php
-use App\Helpers\SecurityHelper;
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="h4 fw-bold mb-0">Thêm điện thoại mới</h1>
-    <a href="<?= SecurityHelper::url('/admin/products') ?>" class="btn btn-outline-secondary btn-sm">Quay lại</a>
+    <a href="<?= viewUrl('/admin/products') ?>" class="btn btn-outline-secondary btn-sm">Quay lại</a>
 </div>
 
-<form data-mvc-form="true" data-validate="product-create" action="<?= SecurityHelper::url('/admin/products/store') ?>" method="POST" enctype="multipart/form-data">
-    <?= SecurityHelper::csrfField() ?>
+<form data-mvc-form="true" data-validate="product-create" action="<?= viewUrl('/admin/products/store') ?>" method="POST" enctype="multipart/form-data">
+    <?= viewCsrfField() ?>
 
     <div class="row g-4">
         <div class="col-lg-7">
@@ -28,7 +27,7 @@ use App\Helpers\SecurityHelper;
                                 <option value="">-- Chọn danh mục --</option>
                                 <?php if (!empty($categories)): ?>
                                     <?php foreach ($categories as $cat): ?>
-                                        <option value="<?= (int) $cat['id'] ?>"><?= SecurityHelper::e($cat['name']) ?></option>
+                                        <option value="<?= (int) $cat['id'] ?>"><?= viewE($cat['name']) ?></option>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
                             </select>

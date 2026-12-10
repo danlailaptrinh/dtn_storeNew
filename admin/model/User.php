@@ -1,201 +1,139 @@
 <?php
+/**
+ * Model Quản lý Người dùng & Nhân viên phía Admin
+ * Bảng sử dụng: users, roles
+ */
+require_once __DIR__ . '/../../config/pdo.php';
 
-class User
+/**
+ * Lấy danh sách tất cả tài khoản (kèm tìm kiếm từ khóa và lọc theo vai trò)
+ */
+function getAllAdminUsers($keyword = '', $roleFilter = '')
 {
-    private PDO $pdo;
-
-    public function __construct(PDO $pdo)
-    {
-        $this->pdo = $pdo;
-    }
-
-    /**
-     * Lấy danh sách người dùng kèm tìm kiếm & lọc theo vai trò
-     */
-    public function getAll(string $keyword = '', string $roleFilter = ''): array
-    {
-        $sql = "SELECT
-                    u.user_id AS id,
-                    u.role_id,
-                    u.full_name,
-                    u.email,
-                    u.phone,
-                    u.address,
-                    u.status,
-                    u.created_at,
-                    r.role_name
-                FROM users u
-                LEFT JOIN roles r ON u.role_id = r.role_id
-                WHERE 1=1";
-
-        $params = [];
-
-        if ($keyword !== '') {
-            $sql .= " AND (
-                u.full_name LIKE :name
-                OR u.email LIKE :email
-                OR u.phone LIKE :phone
-            )";
-            $searchTerm = '%' . $keyword . '%';
-            $params[':name']  = $searchTerm;
-            $params[':email'] = $searchTerm;
-            $params[':phone'] = $searchTerm;
-        }
-
-        if ($roleFilter !== '') {
-            $sql .= " AND r.role_name = :role_name";
-            $params[':role_name'] = $roleFilter;
-        }
-
-        $sql .= " ORDER BY u.user_id DESC";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    /**
-     * Lấy danh sách tất cả vai trò cho bộ lọc & form tạo/sửa
-     */
-    public function getAllRoles(): array
-    {
-        $sql = "SELECT
-                    role_id AS id,
-                    role_name AS name,
-                    description
-                FROM roles
-                ORDER BY role_id ASC";
-
-        $stmt = $this->pdo->query($sql);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    public function getById(int $id): array|false
-    {
-        $sql = "SELECT
+    $sql = "SELECT
                 u.user_id AS id,
                 u.role_id,
                 u.full_name,
                 u.email,
                 u.phone,
                 u.address,
-                u.status,
+                CASE WHEN u.status IN ('1', 'hoat_dong') THEN 1 ELSE 0 END AS status,
                 u.created_at,
                 r.role_name
             FROM users u
             LEFT JOIN roles r ON u.role_id = r.role_id
-            WHERE u.user_id = :id
+            WHERE 1 = 1";
+
+    $params = [];
+
+    if ($keyword !== '') {
+        $sql     .= " AND (u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)";
+        $like     = '%' . $keyword . '%';
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;
+    }
+
+    if ($roleFilter !== '') {
+        $sql     .= " AND r.role_name = ?";
+        $params[] = $roleFilter;
+    }
+
+    $sql .= " ORDER BY u.user_id DESC";
+
+    return pdo_query($sql, $params);
+}
+
+/**
+ * Lấy danh sách tất cả vai trò (admin, employee, customer)
+ */
+function getAllRoles()
+{
+    $sql = "SELECT role_id AS id, role_name AS name, description
+            FROM roles
+            ORDER BY role_id ASC";
+
+    return pdo_query($sql);
+}
+
+/**
+ * Lấy thông tin chi tiết 1 tài khoản theo ID
+ */
+function getAdminUserById($id)
+{
+    $sql = "SELECT
+                u.user_id AS id,
+                u.role_id,
+                u.full_name,
+                u.email,
+                u.phone,
+                u.address,
+                CASE WHEN u.status IN ('1', 'hoat_dong') THEN 1 ELSE 0 END AS status,
+                u.created_at,
+                r.role_name
+            FROM users u
+            LEFT JOIN roles r ON u.role_id = r.role_id
+            WHERE u.user_id = ?
             LIMIT 1";
 
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([':id' => $id]);
-        return $stmt->fetch(PDO::FETCH_ASSOC);
-    }
+    return pdo_query_one($sql, (int) $id);
+}
 
-    /**
-     * Cập nhật vai trò phân quyền cho người dùng
-     */
-    public function updateRole(int $userId, int $roleId): bool
-    {
-        $sql = "UPDATE users
-                SET role_id = :role_id
-                WHERE user_id = :user_id";
+/**
+ * Kiểm tra email đã tồn tại trong bảng users hay chưa
+ */
+function adminUserEmailExists($email)
+{
+    $sql = "SELECT COUNT(*) FROM users WHERE email = ?";
+    return (int) pdo_query_value($sql, $email) > 0;
+}
 
-        $stmt = $this->pdo->prepare($sql);
-        return $stmt->execute([
-            ':role_id' => $roleId,
-            ':user_id' => $userId,
-        ]);
-    } 
+/**
+ * Tạo tài khoản người dùng / nhân viên mới từ Admin
+ */
+function createAdminUser($data)
+{
+    $sql = "INSERT INTO users
+                (role_id, full_name, email, password_hash, phone, address, status)
+            VALUES
+                (?, ?, ?, ?, ?, ?, '1')";
 
-    /**
-     * Lấy trạng thái hiện tại của người dùng theo ID
-     */
-    public function getStatusById(int $userId): string|false
-    {
-        $sql = 'SELECT status FROM users WHERE user_id = :user_id LIMIT 1';
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([':user_id' => $userId]);
+    return pdo_execute_return_id(
+        $sql,
+        (int) $data['role_id'],
+        $data['full_name'],
+        $data['email'],
+        $data['password_hash'],
+        ($data['phone'] ?? '') !== '' ? $data['phone'] : null,
+        ($data['address'] ?? '') !== '' ? $data['address'] : null
+    );
+}
 
-        $status = $stmt->fetchColumn();
-        return $status === false ? false : (string) $status;
-    }
+/**
+ * Cập nhật vai trò phân quyền cho tài khoản
+ */
+function updateAdminUserRole($userId, $roleId)
+{
+    $sql = "UPDATE users SET role_id = ? WHERE user_id = ?";
+    return pdo_execute($sql, (int) $roleId, (int) $userId);
+}
 
-    /**
-     * Cập nhật trạng thái tài khoản ('1' = hoạt động, '0' = đã khóa)
-     */
-    public function updateStatus(int $userId, string $status): bool
-    {
-        $sql = 'UPDATE users SET status = :status WHERE user_id = :user_id';
-        $stmt = $this->pdo->prepare($sql);
-        return $stmt->execute([
-            ':status'  => $status,
-            ':user_id' => $userId,
-        ]);
-    }
+/**
+ * Lấy trạng thái hiện tại của tài khoản theo ID (trả về null nếu không tồn tại)
+ */
+function getAdminUserStatusById($userId)
+{
+    $sql    = "SELECT status FROM users WHERE user_id = ? LIMIT 1";
+    $status = pdo_query_value($sql, (int) $userId);
 
-    /**
-     * Đảo trạng thái Khóa <-> Mở khóa nhanh cho nút trên giao diện
-     */
-    public function toggleStatus(int $userId): bool
-    {
-        $user = $this->getById($userId);
-        if (!$user) {
-            return false;
-        }
+    return $status !== null ? (string) $status : null;
+}
 
-        $isActive = ($user['status'] === 'hoat_dong' || (int) $user['status'] === 1);
-        $newStatus = $isActive ? '0' : '1';
-        return $this->updateStatus($userId, $newStatus);
-    }
-
-    /**
-     * Kiểm tra email đã tồn tại trong hệ thống chưa
-     */
-    public function emailExists(string $email): bool
-    {
-        $sql = "SELECT COUNT(*) FROM users WHERE email = :email";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([':email' => $email]);
-
-        return (int) $stmt->fetchColumn() > 0;
-    }
-
-    /**
-     * Tạo tài khoản người dùng / nhân viên mới
-     */
-    public function create(array $data): int
-    {
-        $sql = "INSERT INTO users (
-                    role_id,
-                    full_name,
-                    email,
-                    password_hash,
-                    phone,
-                    address,
-                    status
-                ) VALUES (
-                    :role_id,
-                    :full_name,
-                    :email,
-                    :password_hash,
-                    :phone,
-                    :address,
-                    :status
-                )";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([
-            ':role_id'       => (int) $data['role_id'],
-            ':full_name'     => $data['full_name'],
-            ':email'         => $data['email'],
-            ':password_hash' => $data['password_hash'],
-            ':phone'         => $data['phone'] !== '' ? $data['phone'] : null,
-            ':address'       => $data['address'] !== '' ? $data['address'] : null,
-            ':status'        => '1',
-        ]);
-
-        return (int) $this->pdo->lastInsertId();
-    }
+/**
+ * Cập nhật trạng thái tài khoản ('1' = hoạt động, '0' = đã khóa)
+ */
+function updateAdminUserStatus($userId, $status)
+{
+    $sql = "UPDATE users SET status = ? WHERE user_id = ?";
+    return pdo_execute($sql, (string) $status, (int) $userId);
 }

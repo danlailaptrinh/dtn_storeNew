@@ -1,105 +1,191 @@
 <?php
+/**
+ * File khởi chạy và điều hướng phía Khách hàng (Client)
+ * Phong cách switch-case đơn giản giống DuAnMau
+ */
 
-use App\Helpers\SecurityHelper;
-
-require_once __DIR__ . '/config/view_helpers.php';
-require_once __DIR__ . '/config/pdo.php';
+include_once __DIR__ . '/config/view_helpers.php';
+include_once __DIR__ . '/config/pdo.php';
 
 if (!defined('APP_PATH')) {
     define('APP_PATH', __DIR__ . '/view');
 }
 
-$route = $_GET['route'] ?? '/';
+// Lấy đường dẫn hiện tại từ tham số GET ?route=...
+$route  = $_GET['route'] ?? '/';
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
 if (!is_string($route) || strlen($route) > 200) {
     http_response_code(400);
-    exit('Route không hợp lệ');
+    exit('Đường dẫn không hợp lệ');
 }
 
+// Điều hướng các đường dẫn cố định bằng switch-case
 switch ($route) {
+    // 1. Trang chủ
     case '/':
     case '':
-        require_once __DIR__ . '/controller/HomeController.php';
-        (new HomeController($pdo))->index();
+        include_once __DIR__ . '/controller/HomeController.php';
+        $controller = new HomeController();
+        $controller->index();
         break;
 
+    // 2. Danh sách, tìm kiếm & lọc sản phẩm
+    case '/products':
+        include_once __DIR__ . '/controller/ProductController.php';
+        $controller = new ProductController();
+        $controller->index();
+        break;
+
+    // 3. Đăng nhập, đăng ký, đăng xuất
     case '/login':
-        require_once __DIR__ . '/controller/AuthController.php';
-        $authController = new AuthController($pdo);
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $authController->login();
+        include_once __DIR__ . '/controller/AuthController.php';
+        $controller = new AuthController();
+        if ($method === 'POST') {
+            $controller->login();
         } else {
-            $authController->loginForm();
+            $controller->loginForm();
         }
         break;
 
     case '/register':
-        require_once __DIR__ . '/controller/AuthController.php';
-        $authController = new AuthController($pdo);
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $authController->register();
+        include_once __DIR__ . '/controller/AuthController.php';
+        $controller = new AuthController();
+        if ($method === 'POST') {
+            $controller->register();
         } else {
-            $authController->registerForm();
+            $controller->registerForm();
         }
         break;
 
     case '/logout':
-        require_once __DIR__ . '/controller/AuthController.php';
-        (new AuthController($pdo))->logout();
+        include_once __DIR__ . '/controller/AuthController.php';
+        $controller = new AuthController();
+        $controller->logout();
         break;
 
-    case '/products':
-    case '/cart':
-    case '/checkout':
-    case '/orders':
+    // 4. Quản lý thông tin tài khoản cá nhân
     case '/account':
-    case '/account/edit':
-        http_response_code(501);
-        $pageTitle = 'Chức năng đang phát triển | ' . APP_NAME;
-        $navCategories = [];
-        require APP_PATH . '/client/layout/header.php';
-        ?>
-        <div class="card border-0 shadow-sm my-4">
-            <div class="card-body p-4 p-md-5 text-center">
-                <span class="badge bg-warning text-dark mb-3 px-3 py-2">Đang phát triển</span>
-                <h1 class="h4 fw-bold mb-2">Chức năng Client đang được hoàn thiện</h1>
-                <p class="text-muted mb-4">Đường dẫn <code><?= SecurityHelper::e($route) ?></code> chưa được kết nối Controller/Model.</p>
-                <a href="<?= SecurityHelper::url('/') ?>" class="btn btn-danger px-4">Về trang chủ</a>
-            </div>
-        </div>
-        <?php
-        require APP_PATH . '/client/layout/footer.php';
+        include_once __DIR__ . '/controller/AccountController.php';
+        $controller = new AccountController();
+        $controller->profile();
         break;
 
+    case '/account/edit':
+        include_once __DIR__ . '/controller/AccountController.php';
+        $controller = new AccountController();
+        $controller->edit();
+        break;
+
+    case '/account/update':
+        include_once __DIR__ . '/controller/AccountController.php';
+        $controller = new AccountController();
+        $controller->update();
+        break;
+
+    // 5. Giỏ hàng
+    case '/cart':
+        include_once __DIR__ . '/controller/CartController.php';
+        $controller = new CartController();
+        $controller->index();
+        break;
+
+    case '/cart/add':
+        include_once __DIR__ . '/controller/CartController.php';
+        $controller = new CartController();
+        $controller->add();
+        break;
+
+    case '/cart/update':
+        include_once __DIR__ . '/controller/CartController.php';
+        $controller = new CartController();
+        $controller->update();
+        break;
+
+    case '/cart/remove':
+        include_once __DIR__ . '/controller/CartController.php';
+        $controller = new CartController();
+        $controller->remove();
+        break;
+
+    // 6. Đặt hàng & Lịch sử đơn hàng
+    case '/checkout':
+        include_once __DIR__ . '/controller/OrderController.php';
+        $controller = new OrderController();
+        $controller->checkout();
+        break;
+
+    case '/checkout/place':
+        include_once __DIR__ . '/controller/OrderController.php';
+        $controller = new OrderController();
+        $controller->place();
+        break;
+
+    case '/orders':
+        include_once __DIR__ . '/controller/OrderController.php';
+        $controller = new OrderController();
+        $controller->history();
+        break;
+
+    // 7. Các đường dẫn có tham số động (slug danh mục, slug sản phẩm, ID đơn hàng)
     default:
-        if (preg_match('~^/product/([a-zA-Z0-9_-]+)$~', $route, $m) === 1) {
-            require_once __DIR__ . '/controller/ProductController.php';
-            (new ProductController($pdo))->detail($m[1]);
+        $parts = explode('/', trim($route, '/'));
+
+        // Xem sản phẩm theo danh mục: /category/{slug}
+        if ($parts[0] === 'category' && count($parts) === 2 && $parts[1] !== '') {
+            include_once __DIR__ . '/controller/ProductController.php';
+            $controller = new ProductController();
+            $controller->category($parts[1]);
             break;
         }
 
-        if (
-            preg_match('~^/category/[a-zA-Z0-9_-]+$~', $route) === 1
-            || preg_match('~^/orders/[1-9][0-9]*(?:/(?:qr|success))?$~', $route) === 1
-        ) {
-            http_response_code(501);
-            $pageTitle = 'Chức năng đang phát triển | ' . APP_NAME;
-            $navCategories = [];
-            require APP_PATH . '/client/layout/header.php';
-            ?>
-            <div class="card border-0 shadow-sm my-4">
-                <div class="card-body p-4 p-md-5 text-center">
-                    <span class="badge bg-warning text-dark mb-3 px-3 py-2">Đang phát triển</span>
-                    <h1 class="h4 fw-bold mb-2">Chức năng Client đang được hoàn thiện</h1>
-                    <p class="text-muted mb-4">Đường dẫn <code><?= SecurityHelper::e($route) ?></code> chưa được kết nối Controller/Model.</p>
-                    <a href="<?= SecurityHelper::url('/') ?>" class="btn btn-danger px-4">Về trang chủ</a>
-                </div>
-            </div>
-            <?php
-            require APP_PATH . '/client/layout/footer.php';
+        // Xem chi tiết sản phẩm: /product/{slug}
+        if ($parts[0] === 'product' && count($parts) === 2 && $parts[1] !== '') {
+            include_once __DIR__ . '/controller/ProductController.php';
+            $controller = new ProductController();
+            $controller->detail($parts[1]);
             break;
         }
 
+        // Gửi đánh giá sản phẩm: /product/{slug}/review
+        if ($parts[0] === 'product' && count($parts) === 3 && $parts[1] !== '' && $parts[2] === 'review') {
+            include_once __DIR__ . '/controller/ReviewController.php';
+            $controller = new ReviewController();
+            $controller->store($parts[1]);
+            break;
+        }
+
+        // Các thao tác chi tiết đơn hàng theo ID: /orders/{id}[/qr|/qr-confirm|/success|/cancel]
+        if ($parts[0] === 'orders' && isset($parts[1]) && ctype_digit($parts[1]) && (int) $parts[1] > 0) {
+            $orderId = (int) $parts[1];
+            include_once __DIR__ . '/controller/OrderController.php';
+            $controller = new OrderController();
+
+            if (count($parts) === 2) {
+                $controller->detail($orderId);
+                break;
+            }
+
+            if (count($parts) === 3) {
+                switch ($parts[2]) {
+                    case 'qr':
+                        $controller->qrPayment($orderId);
+                        break 2;
+                    case 'qr-confirm':
+                        $controller->confirmQr($orderId);
+                        break 2;
+                    case 'success':
+                        $controller->success($orderId);
+                        break 2;
+                    case 'cancel':
+                        $controller->cancel($orderId);
+                        break 2;
+                }
+            }
+        }
+
+        // Không khớp đường dẫn nào -> trang 404
         http_response_code(404);
-        require APP_PATH . '/errors/404.php';
+        include APP_PATH . '/errors/404.php';
         break;
 }

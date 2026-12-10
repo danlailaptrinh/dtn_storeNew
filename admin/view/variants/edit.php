@@ -1,15 +1,14 @@
 <?php
 
-use App\Helpers\SecurityHelper;
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="h4 fw-bold mb-0">
         Sửa biến thể:
-        <?= SecurityHelper::e($product['product_name'] ?? $product['name'] ?? '') ?>
+        <?= viewE($product['product_name'] ?? $product['name'] ?? '') ?>
     </h1>
 
-    <a href="<?= SecurityHelper::url('/admin/products/' . (int)$variant['product_id'] . '/variants') ?>"
+    <a href="<?= viewUrl('/admin/products/' . (int)$variant['product_id'] . '/variants') ?>"
         class="btn btn-outline-secondary btn-sm">
         Quay lại
     </a>
@@ -18,10 +17,10 @@ use App\Helpers\SecurityHelper;
 <div class="ui-style-11 card border-0 shadow-sm">
     <div class="card-body p-4">
 
-        <form action="<?= SecurityHelper::url('/admin/variants/update/' . (int)$variant['variant_id']) ?>"
+        <form action="<?= viewUrl('/admin/variants/update/' . (int)$variant['variant_id']) ?>"
             method="POST">
 
-            <?= SecurityHelper::csrfField() ?>
+            <?= viewCsrfField() ?>
 
             <!-- RAM, dung lượng, màu sắc -->
             <div class="row g-3 mb-3">
@@ -58,7 +57,7 @@ use App\Helpers\SecurityHelper;
                     <input type="text" name="color"
                         class="form-control"
                         maxlength="80"
-                        value="<?= SecurityHelper::e($variant['color']) ?>"
+                        value="<?= viewE($variant['color']) ?>"
                         required>
                 </div>
 
@@ -74,7 +73,7 @@ use App\Helpers\SecurityHelper;
                     class="form-control"
                     maxlength="100"
                     pattern="[A-Za-z0-9][A-Za-z0-9._-]*"
-                    value="<?= SecurityHelper::e($variant['sku']) ?>"
+                    value="<?= viewE($variant['sku']) ?>"
                     required>
             </div>
 
@@ -90,7 +89,7 @@ use App\Helpers\SecurityHelper;
                         class="form-control"
                         min="0" step="0.01"
                         max="9999999999999.99"
-                        value="<?= SecurityHelper::e($variant['sale_price']) ?>"
+                        value="<?= viewE($variant['sale_price']) ?>"
                         required>
                 </div>
 
@@ -108,22 +107,22 @@ use App\Helpers\SecurityHelper;
 
             </div>
 
-            <!-- Khuyến mãi -->
+            <!-- Trạng thái mở bán -->
             <div class="mb-4">
                 <label class="form-label small fw-semibold">
-                    Khuyến mãi
+                    Trạng thái mở bán
                 </label>
 
                 <select name="is_on_sale" class="form-select">
 
                     <option value="1"
                         <?= (int)$variant['is_on_sale'] === 1 ? 'selected' : '' ?>>
-                        Có khuyến mãi
+                        Đang mở bán
                     </option>
 
                     <option value="0"
                         <?= (int)$variant['is_on_sale'] === 0 ? 'selected' : '' ?>>
-                        Không khuyến mãi
+                        Tạm ẩn
                     </option>
 
                 </select>

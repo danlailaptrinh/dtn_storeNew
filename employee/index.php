@@ -1,79 +1,74 @@
 <?php
+/**
+ * File khởi chạy và điều hướng phía Nhân viên (Employee)
+ * Phong cách switch-case đơn giản giống DuAnMau
+ */
 
-use App\Helpers\AuthMiddleware;
-use App\Helpers\SecurityHelper;
-use App\Helpers\SessionHelper;
+include_once __DIR__ . '/../config/view_helpers.php';
+include_once __DIR__ . '/../config/pdo.php';
 
-require_once __DIR__ . '/../config/view_helpers.php';
-require_once __DIR__ . '/../admin/helpers/AuthMiddleware.php';
-
-AuthMiddleware::requireRole(['admin', 'employee']);
-
-if (!defined('APP_NAME')) {
-    define('APP_NAME', 'DTD STORE');
-}
+// Chỉ cho phép Nhân viên (hoặc Admin) truy cập khu vực Employee
+requireRole(['admin', 'employee']);
 
 $route = $_GET['route'] ?? '/employee';
 if (!is_string($route) || strlen($route) > 200) {
     http_response_code(400);
-    exit('Route không hợp lệ');
+    exit('Đường dẫn không hợp lệ');
 }
 
-$isKnownEmployeeRoute = $route === '/employee'
-    || $route === '/employee/'
-    || $route === '/employee/orders'
-    || preg_match('~^/employee/orders(?:/detail)?/[1-9][0-9]*$~', $route) === 1;
+switch ($route) {
+    // 1. Tổng quan công việc nhân viên
+    case '/employee':
+    case '/employee/':
+        include_once __DIR__ . '/controller/DashboardController.php';
+        $controller = new DashboardController();
+        $controller->index();
+        break;
 
-$baseUrl = SecurityHelper::baseUrl();
-$adminProductsUrl = SecurityHelper::url('/admin/products');
-$clientUrl = SecurityHelper::url('/');
+    // 2. Danh sách đơn hàng được phân công cho nhân viên
+    case '/employee/orders':
+        include_once __DIR__ . '/controller/OrderController.php';
+        $controller = new OrderController();
+        $controller->index();
+        break;
 
-if ($isKnownEmployeeRoute) {
-    http_response_code(501);
-    $title = 'Chức năng Nhân viên đang phát triển | ' . APP_NAME;
-    $heading = 'Phần Nhân viên đang phát triển';
-    $message = 'Route <code>' . SecurityHelper::e($route) . '</code> đã được khai báo trong Router Employee, nhưng Controller và Model xử lý nghiệp vụ hiện chưa hoàn thiện.';
-} else {
-    http_response_code(404);
-    $title = '404 - Không tìm thấy trang | ' . APP_NAME;
-    $heading = '404 - Không tìm thấy trang';
-    $message = 'Đường dẫn <code>' . SecurityHelper::e($route) . '</code> không tồn tại trong khu vực Nhân viên.';
-}
-?>
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= SecurityHelper::e($title) ?></title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-lg-7">
-            <div class="card border-0 shadow-sm">
+    // 3. Các đường dẫn đơn hàng có ID động
+    default:
+        $parts   = explode('/', trim($route, '/'));
+        $handled = false;
+
+        // Chi tiết đơn hàng: /employee/orders/{id}
+        if (($parts[0] ?? '') === 'employee' && ($parts[1] ?? '') === 'orders' && isset($parts[2]) && ctype_digit($parts[2]) && (int) $parts[2] > 0) {
+            $orderId = (int) $parts[2];
+            include_once __DIR__ . '/controller/OrderController.php';
+            $controller = new OrderController();
+
+            if (count($parts) === 3) {
+                $controller->detail($orderId);
+                $handled = true;
+            } elseif (count($parts) === 4 && $parts[3] === 'status') {
+                $controller->updateStatus($orderId);
+                $handled = true;
+            }
+        }
+
+        if (!$handled) {
+            http_response_code(404);
+            $activeMenu  = '';
+            $currentUser = viewGetUser();
+            $pageTitle   = '404 - Không tìm thấy trang | ' . APP_NAME;
+            include __DIR__ . '/view/layout/header.php';
+            ?>
+            <div class="card border-0 shadow-sm my-3">
                 <div class="card-body p-4 p-md-5 text-center">
-                    <div class="mb-3">
-                        <span class="badge <?= $isKnownEmployeeRoute ? 'bg-warning text-dark' : 'bg-danger' ?> fs-6 px-3 py-2">
-                            <?= $isKnownEmployeeRoute ? 'Employee MVC · Đang phát triển' : 'HTTP 404' ?>
-                        </span>
-                    </div>
-                    <h1 class="h3 fw-bold mb-3"><?= SecurityHelper::e($heading) ?></h1>
-                    <p class="text-muted mb-4"><?= $message ?></p>
-                    <div class="d-flex flex-wrap justify-content-center gap-2">
-                        <a href="<?= SecurityHelper::e($adminProductsUrl) ?>" class="btn btn-danger">
-                            <i class="bi bi-phone me-1"></i>Quản lý sản phẩm (MVC thật)
-                        </a>
-                        <a href="<?= SecurityHelper::e($clientUrl) ?>" class="btn btn-outline-dark">
-                            <i class="bi bi-shop me-1"></i>Trang chủ Client
-                        </a>
-                    </div>
+                    <span class="badge bg-danger mb-3 px-3 py-2">HTTP 404</span>
+                    <h1 class="h4 fw-bold mb-2">Không tìm thấy trang yêu cầu</h1>
+                    <p class="text-muted small mb-4">Đường dẫn <code><?= viewE($route) ?></code> không tồn tại trong khu vực Nhân viên.</p>
+                    <a href="<?= viewUrl('/employee') ?>" class="btn btn-primary">Quay về Tổng quan công việc</a>
                 </div>
             </div>
-        </div>
-    </div>
-</div>
-</body>
-</html>
+            <?php
+            include __DIR__ . '/view/layout/footer.php';
+        }
+        break;
+}

@@ -1,27 +1,27 @@
 <?php
+/**
+ * Controller Trang chủ phía Khách hàng (Client)
+ */
+include_once __DIR__ . '/../model/Category.php';
+include_once __DIR__ . '/../model/Product.php';
 
 class HomeController
 {
-    private Product $productModel;
-
-    public function __construct(PDO $pdo)
+    /**
+     * Hiển thị Trang chủ (danh mục, sản phẩm nổi bật, khuyến mãi, mới nhất, bán chạy)
+     */
+    public function index()
     {
-        require_once __DIR__ . '/../model/Product.php';
-        $this->productModel = new Product($pdo);
-    }
-
-    public function index(): void
-    {
-        $navCategories       = $this->productModel->getNavCategories();
-        $featuredProducts    = $this->productModel->getFeaturedProducts(8);
-        $promoProducts       = $this->productModel->getPromoProducts(8);
-        $newestProducts      = $this->productModel->getNewestProducts(8);
-        $bestSellingProducts = $this->productModel->getBestSellingProducts(8);
+        $navCategories       = getVisibleCategories();
+        $featuredProducts    = getFeaturedProducts(8);
+        $promoProducts       = getPromoProducts(8);
+        $newestProducts      = getNewestProducts(8);
+        $bestSellingProducts = getBestSellingProducts(8);
 
         $pageTitle = APP_NAME . ' - Hệ thống bán lẻ điện thoại chính hãng';
 
-        require APP_PATH . '/client/layout/header.php';
-        require APP_PATH . '/client/home.php';
-        require APP_PATH . '/client/layout/footer.php';
+        include APP_PATH . '/client/layout/header.php';
+        include APP_PATH . '/client/home.php';
+        include APP_PATH . '/client/layout/footer.php';
     }
 }

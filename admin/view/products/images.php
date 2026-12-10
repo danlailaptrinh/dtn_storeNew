@@ -1,5 +1,4 @@
 <?php
-use App\Helpers\SecurityHelper;
 
 $productId = (int) ($product['product_id'] ?? $product['id'] ?? 0);
 $images = is_array($images ?? null) ? $images : [];
@@ -7,14 +6,14 @@ $images = is_array($images ?? null) ? $images : [];
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
-        <h1 class="h4 fw-bold mb-1">Quản lý hình ảnh: <?= SecurityHelper::e($product['product_name'] ?? $product['name'] ?? '') ?></h1>
-        <p class="text-muted small mb-0">Thương hiệu: <strong><?= SecurityHelper::e($product['category_name'] ?? $product['brand'] ?? '') ?></strong></p>
+        <h1 class="h4 fw-bold mb-1">Quản lý hình ảnh: <?= viewE($product['product_name'] ?? $product['name'] ?? '') ?></h1>
+        <p class="text-muted small mb-0">Thương hiệu: <strong><?= viewE($product['category_name'] ?? $product['brand'] ?? '') ?></strong></p>
     </div>
     <div class="d-flex gap-2">
-        <a href="<?= SecurityHelper::url('/admin/products/' . $productId . '/variants') ?>" class="btn btn-outline-dark btn-sm">
+        <a href="<?= viewUrl('/admin/products/' . $productId . '/variants') ?>" class="btn btn-outline-dark btn-sm">
             <i class="bi bi-cpu me-1"></i>Quản lý biến thể
         </a>
-        <a href="<?= SecurityHelper::url('/admin/products') ?>" class="btn btn-outline-secondary btn-sm">Quay lại danh sách</a>
+        <a href="<?= viewUrl('/admin/products') ?>" class="btn btn-outline-secondary btn-sm">Quay lại danh sách</a>
     </div>
 </div>
 
@@ -37,8 +36,8 @@ $images = is_array($images ?? null) ? $images : [];
         <h2 class="h6 fw-bold mb-2">Tải lên hình ảnh mới</h2>
         <p class="small text-muted mb-3">Chấp nhận JPG, JPEG, PNG, WEBP (tối đa 5MB mỗi ảnh). Có thể chọn cùng lúc nhiều ảnh.</p>
 
-        <form data-mvc-form="true" action="<?= SecurityHelper::url('/admin/products/' . $productId . '/images/upload') ?>" method="POST" enctype="multipart/form-data" class="row g-3 align-items-center">
-            <?= SecurityHelper::csrfField() ?>
+        <form data-mvc-form="true" action="<?= viewUrl('/admin/products/' . $productId . '/images/upload') ?>" method="POST" enctype="multipart/form-data" class="row g-3 align-items-center">
+            <?= viewCsrfField() ?>
             <div class="col-md-8">
                 <input type="file" name="images[]" class="form-control" accept=".jpg,.jpeg,.png,.webp" multiple required>
             </div>
@@ -67,7 +66,7 @@ $images = is_array($images ?? null) ? $images : [];
                         <div class="card h-100 <?= $isPrimary ? 'border-danger border-2' : 'border' ?>">
                             <div class="ui-style-16 p-3 text-center bg-light">
                                 <img
-                                    src="<?= SecurityHelper::productImage($imgPath) ?>"
+                                    src="<?= viewImage($imgPath) ?>"
                                     alt="Ảnh sản phẩm"
                                     style="max-height: 160px; max-width: 100%; object-fit: contain;"
                                 >
@@ -76,16 +75,16 @@ $images = is_array($images ?? null) ? $images : [];
                                 <?php if ($isPrimary): ?>
                                     <span class="badge bg-danger mb-2">Ảnh đại diện chính</span>
                                 <?php else: ?>
-                                    <form data-mvc-form="true" action="<?= SecurityHelper::url('/admin/products/' . $productId . '/images/primary') ?>" method="POST" class="d-inline">
-                                        <?= SecurityHelper::csrfField() ?>
-                                        <input type="hidden" name="image_path" value="<?= SecurityHelper::e($imgPath) ?>">
+                                    <form data-mvc-form="true" action="<?= viewUrl('/admin/products/' . $productId . '/images/primary') ?>" method="POST" class="d-inline">
+                                        <?= viewCsrfField() ?>
+                                        <input type="hidden" name="image_path" value="<?= viewE($imgPath) ?>">
                                         <button type="submit" class="btn btn-sm btn-outline-primary mb-1">Đặt làm ảnh chính</button>
                                     </form>
                                 <?php endif; ?>
 
-                                <form data-mvc-form="true" action="<?= SecurityHelper::url('/admin/products/' . $productId . '/images/delete') ?>" method="POST" class="d-inline">
-                                    <?= SecurityHelper::csrfField() ?>
-                                    <input type="hidden" name="image_path" value="<?= SecurityHelper::e($imgPath) ?>">
+                                <form data-mvc-form="true" action="<?= viewUrl('/admin/products/' . $productId . '/images/delete') ?>" method="POST" class="d-inline">
+                                    <?= viewCsrfField() ?>
+                                    <input type="hidden" name="image_path" value="<?= viewE($imgPath) ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger mb-1" onclick="return confirm('Xóa hình ảnh này?');">
                                         <i class="bi bi-trash"></i>
                                     </button>

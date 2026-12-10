@@ -1,5 +1,4 @@
 <?php
-use App\Helpers\SecurityHelper;
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
@@ -7,21 +6,21 @@ use App\Helpers\SecurityHelper;
         <h1 class="h4 fw-bold mb-1">Quản lý danh mục (Thương hiệu)</h1>
         <p class="text-muted small mb-0">Tổng số: <strong><?= (int) ($totalItems ?? 0) ?></strong> danh mục</p>
     </div>
-    <a href="<?= SecurityHelper::url('/admin/categories/create') ?>" class="btn btn-dtd">
+    <a href="<?= viewUrl('/admin/categories/create') ?>" class="btn btn-dtd">
         <i class="bi bi-plus-circle me-1"></i>Thêm danh mục
     </a>
 </div>
 
-<form action="<?= SecurityHelper::url('/admin/categories') ?>" method="GET" class="card border-0 shadow-sm mb-4">
+<form action="<?= viewUrl('/admin/categories') ?>" method="GET" class="card border-0 shadow-sm mb-4">
     <input type="hidden" name="route" value="/admin/categories">
     <div class="card-body">
         <div class="row g-2 align-items-center">
             <div class="col-md-6">
-                <input type="text" name="keyword" class="form-control" placeholder="Tìm kiếm theo tên hoặc slug danh mục..." value="<?= SecurityHelper::e($keyword ?? '') ?>">
+                <input type="text" name="keyword" class="form-control" placeholder="Tìm kiếm theo tên hoặc slug danh mục..." value="<?= viewE($keyword ?? '') ?>">
             </div>
             <div class="col-auto">
                 <button type="submit" class="btn btn-dtd"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
-                <a href="<?= SecurityHelper::url('/admin/categories') ?>" class="btn btn-outline-secondary">Đặt lại</a>
+                <a href="<?= viewUrl('/admin/categories') ?>" class="btn btn-outline-secondary">Đặt lại</a>
             </div>
         </div>
     </div>
@@ -46,12 +45,12 @@ use App\Helpers\SecurityHelper;
                         <tr>
                             <td>#<?= (int) $cat['id'] ?></td>
                             <td>
-                                <div class="fw-semibold"><?= SecurityHelper::e($cat['name']) ?></div>
+                                <div class="fw-semibold"><?= viewE($cat['name']) ?></div>
                                 <?php if (!empty($cat['description'])): ?>
-                                    <div class="small text-muted"><?= SecurityHelper::e($cat['description']) ?></div>
+                                    <div class="small text-muted"><?= viewE($cat['description']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td><code><?= SecurityHelper::e($cat['slug']) ?></code></td>
+                            <td><code><?= viewE($cat['slug']) ?></code></td>
                             <td><span class="badge bg-light text-dark border"><?= (int) $cat['product_count'] ?> sản phẩm</span></td>
                             <td>
                                 <?= (int) $cat['status'] === 1
@@ -59,11 +58,11 @@ use App\Helpers\SecurityHelper;
                                     : '<span class="badge bg-secondary">Ẩn</span>' ?>
                             </td>
                             <td class="text-end">
-                                <a href="<?= SecurityHelper::url('/admin/categories/edit/' . (int) $cat['id']) ?>" class="btn btn-sm btn-outline-primary">
+                                <a href="<?= viewUrl('/admin/categories/edit/' . (int) $cat['id']) ?>" class="btn btn-sm btn-outline-primary">
                                     <i class="bi bi-pencil"></i> Sửa
                                 </a>
-                                <form action="<?= SecurityHelper::url('/admin/categories/delete') ?>" method="POST" class="d-inline">
-                                    <?= SecurityHelper::csrfField() ?>
+                                <form action="<?= viewUrl('/admin/categories/delete') ?>" method="POST" class="d-inline">
+                                    <?= viewCsrfField() ?>
                                     <input type="hidden" name="category_id" value="<?= (int) $cat['id'] ?>">
                                     <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Xác nhận xóa danh mục này?');">
                                         <i class="bi bi-trash"></i> Xóa
@@ -84,9 +83,9 @@ use App\Helpers\SecurityHelper;
     <nav class="mt-4 d-flex justify-content-center">
         <ul class="pagination">
             <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                <?php $url = SecurityHelper::url('/admin/categories') . '&' . http_build_query(array_filter(['keyword' => $keyword ?? '', 'page' => $i])); ?>
+                <?php $url = viewUrl('/admin/categories') . '&' . http_build_query(array_filter(['keyword' => $keyword ?? '', 'page' => $i])); ?>
                 <li class="page-item <?= $i === ($currentPage ?? 1) ? 'active' : '' ?>">
-                    <a class="page-link <?= $i === ($currentPage ?? 1) ? 'bg-danger border-danger' : 'text-danger' ?>" href="<?= SecurityHelper::e($url) ?>"><?= $i ?></a>
+                    <a class="page-link <?= $i === ($currentPage ?? 1) ? 'bg-danger border-danger' : 'text-danger' ?>" href="<?= viewE($url) ?>"><?= $i ?></a>
                 </li>
             <?php endfor; ?>
         </ul>

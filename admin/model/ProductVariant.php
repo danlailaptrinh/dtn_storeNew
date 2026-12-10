@@ -1,42 +1,94 @@
 <?php
-class ProductVariant
+/**
+ * Model Quản lý Biến thể & Tồn kho phía Admin
+ * Bảng sử dụng: product_variants, products, order_details
+ */
+require_once __DIR__ . '/../../config/pdo.php';
+
+/**
+ * Lấy danh sách tất cả biến thể của 1 sản phẩm
+ */
+function getAdminVariantsByProductId($productId)
 {
-    private PDO $pdo;
-    public function __construct(PDO $pdo)
-    {
-        $this->pdo = $pdo;
+    $sql = "SELECT *
+            FROM product_variants
+            WHERE product_id = ?
+            ORDER BY variant_id DESC";
+
+    return pdo_query($sql, (int) $productId);
+}
+
+/**
+ * Lấy thông tin 1 biến thể theo ID
+ */
+function getAdminVariantById($variantId)
+{
+    $sql = "SELECT *
+            FROM product_variants
+            WHERE variant_id = ?
+            LIMIT 1";
+
+    return pdo_query_one($sql, (int) $variantId);
+}
+
+/**
+ * Kiểm tra tổ hợp (RAM + Dung lượng + Màu sắc) đã tồn tại trong cùng sản phẩm chưa
+ * Nếu truyền $excludeVariantId (khi sửa) sẽ bỏ qua chính biến thể đó
+ */
+function variantCombinationExists($productId, $ram, $storage, $color, $excludeVariantId = null)
+{
+    if ($excludeVariantId !== null) {
+        $sql = "SELECT COUNT(*)
+                FROM product_variants
+                WHERE product_id = ?
+                  AND ram = ?
+                  AND storage = ?
+                  AND LOWER(TRIM(color)) = LOWER(?)
+                  AND variant_id <> ?";
+
+        return (int) pdo_query_value($sql, (int) $productId, (int) $ram, (int) $storage, trim($color), (int) $excludeVariantId) > 0;
     }
-    public function create(int $productId, array $data): int
-    {
-        $sql = 'INSERT INTO product_variants (product_id,sku,ram,storage,color,sale_price,stock_quantity,is_on_sale) VALUES (?,?,?,?,?,?,?,?)';
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([$productId, $data['sku'], $data['ram'], $data['storage'], $data['color'], $data['sale_price'], $data['stock_quantity'], $data['is_on_sale']]);
-        return (int)$this->pdo->lastInsertId();
-    }
-    public function existsCombination(int $productId, int $ram, int $storage, string $color): bool
-    {
-        $s = $this->pdo->prepare('SELECT COUNT(*) FROM product_variants WHERE product_id=? AND ram=? AND storage=? AND LOWER(TRIM(color))=LOWER(?)');
-        $s->execute([$productId, $ram, $storage, trim($color)]);
-        return (int)$s->fetchColumn() > 0;
-    }
-    public function getByProductId(int $id): array
-    {
-        $s = $this->pdo->prepare('SELECT * FROM product_variants WHERE product_id=? ORDER BY variant_id DESC');
-        $s->execute([$id]);
-        return $s->fetchAll(PDO::FETCH_ASSOC);
-    }
-    public function getById(int $id): ?array
-    {
-        $sql = "SELECT * FROM product_variants
-            WHERE variant_id = ?";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([$id]);
-        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
-    }
-    public function update(int $id, array $data): bool
-    {
-        $sql = "UPDATE product_variants SET
-                sku = ?,
+
+    $sql = "SELECT COUNT(*)
+            FROM product_variants
+            WHERE product_id = ?
+              AND ram = ?
+              AND storage = ?
+              AND LOWER(TRIM(color)) = LOWER(?)";
+
+    return (int) pdo_query_value($sql, (int) $productId, (int) $ram, (int) $storage, trim($color)) > 0;
+}
+
+/**
+ * Thêm mới 1 biến thể cho sản phẩm
+ */
+function createAdminVariant($productId, $data)
+{
+    $sql = "INSERT INTO product_variants
+                (product_id, sku, ram, storage, color, sale_price, stock_quantity, is_on_sale)
+            VALUES
+                (?, ?, ?, ?, ?, ?, ?, ?)";
+
+    return pdo_execute_return_id(
+        $sql,
+        (int) $productId,
+        $data['sku'],
+        (int) $data['ram'],
+        (int) $data['storage'],
+        $data['color'],
+        $data['sale_price'],
+        (int) $data['stock_quantity'],
+        (int) $data['is_on_sale']
+    );
+}
+
+/**
+ * Cập nhật thông tin biến thể (cấu hình, SKU, giá bán, tồn kho, trạng thái)
+ */
+function updateAdminVariant($variantId, $data)
+{
+    $sql = "UPDATE product_variants
+            SET sku = ?,
                 ram = ?,
                 storage = ?,
                 color = ?,
@@ -44,68 +96,79 @@ class ProductVariant
                 stock_quantity = ?,
                 is_on_sale = ?
             WHERE variant_id = ?";
-        $stmt = $this->pdo->prepare($sql);
-        return $stmt->execute([
-            $data['sku'],
-            $data['ram'],
-            $data['storage'],
-            $data['color'],
-            $data['sale_price'],
-            $data['stock_quantity'],
-            $data['is_on_sale'],
-            $id
-        ]);
+
+    return pdo_execute(
+        $sql,
+        $data['sku'],
+        (int) $data['ram'],
+        (int) $data['storage'],
+        $data['color'],
+        $data['sale_price'],
+        (int) $data['stock_quantity'],
+        (int) $data['is_on_sale'],
+        (int) $variantId
+    );
+}
+
+/**
+ * Đếm số lượng biến thể của 1 sản phẩm
+ */
+function countAdminVariantsByProductId($productId)
+{
+    $sql = "SELECT COUNT(*) FROM product_variants WHERE product_id = ?";
+    return (int) pdo_query_value($sql, (int) $productId);
+}
+
+/**
+ * Kiểm tra biến thể đã có trong đơn hàng nào chưa
+ */
+function variantHasOrders($variantId)
+{
+    $sql = "SELECT COUNT(*) FROM order_details WHERE variant_id = ?";
+    return (int) pdo_query_value($sql, (int) $variantId) > 0;
+}
+
+/**
+ * Xóa biến thể an toàn trong Transaction
+ * Không cho xóa biến thể cuối cùng của sản phẩm hoặc biến thể đã phát sinh đơn hàng
+ * Trả về mã kết quả: 'ok', 'not_found', 'last_variant', 'has_orders', hoặc 'failed'
+ */
+function deleteVariantSafely($variantId)
+{
+    $variant = getAdminVariantById($variantId);
+    if (!$variant) {
+        return 'not_found';
     }
 
-    public function existsCombinationExcept(
-        int $productId,
-        int $ram,
-        int $storage,
-        string $color,
-        int $variantId
-    ): bool {
-        $sql = "SELECT COUNT(*)
-                FROM product_variants
-                WHERE product_id = ?
-                AND ram = ?
-                AND storage = ?
-                AND LOWER(TRIM(color)) = LOWER(?)
-                AND variant_id != ?";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([
-            $productId,
-            $ram,
-            $storage,
-            trim($color),
-            $variantId
-        ]);
-        return (int) $stmt->fetchColumn() > 0;
-    }
+    $productId = (int) $variant['product_id'];
+    $conn      = pdo_get_connection();
 
-    public function countByProductId(int $productId): int
-    {
-        $sql = "SELECT COUNT(*)
-            FROM product_variants
-            WHERE product_id = ?";
-        $stmt = $this->pdo->prepare($sql);
+    try {
+        $conn->beginTransaction();
+
+        // Khóa sản phẩm để tránh 2 yêu cầu xóa biến thể cùng lúc
+        $stmt = $conn->prepare("SELECT product_id FROM products WHERE product_id = ? FOR UPDATE");
         $stmt->execute([$productId]);
-        return (int)$stmt->fetchColumn();
-    }
-    public function hasOrders(int $id): bool
-    {
-        $sql = "SELECT COUNT(*)
-            FROM order_details
-            WHERE variant_id = ?";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([$id]);
-        return (int)$stmt->fetchColumn() > 0;
-    }
-    public function delete(int $id): bool
-    {
-        $sql = "DELETE FROM product_variants
-            WHERE variant_id = ?";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([$id]);
-        return $stmt->rowCount() > 0;
+
+        if (countAdminVariantsByProductId($productId) <= 1) {
+            $conn->rollBack();
+            return 'last_variant';
+        }
+
+        if (variantHasOrders($variantId)) {
+            $conn->rollBack();
+            return 'has_orders';
+        }
+
+        pdo_execute("DELETE FROM product_variants WHERE variant_id = ?", (int) $variantId);
+
+        $conn->commit();
+        return 'ok';
+    } catch (Throwable $e) {
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+        error_log('Lỗi xóa biến thể: ' . $e->getMessage());
+        return 'failed';
     }
 }

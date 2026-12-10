@@ -18,7 +18,7 @@
                     <a href="<?= viewUrl('/products') ?>" class="btn btn-light text-danger fw-bold px-4 py-2">
                         Khám phá ngay <i class="bi bi-arrow-right ms-1"></i>
                     </a>
-                    <a href="<?= viewUrl('/category/iphone') ?>" class="btn btn-outline-light px-4 py-2">
+                    <a href="<?= viewUrl('/category/apple') ?>" class="btn btn-outline-light px-4 py-2">
                         Xem iPhone mới
                     </a>
                 </div>

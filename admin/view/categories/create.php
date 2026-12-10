@@ -1,16 +1,15 @@
 <?php
-use App\Helpers\SecurityHelper;
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="h4 fw-bold mb-0">Thêm danh mục điện thoại mới</h1>
-    <a href="<?= SecurityHelper::url('/admin/categories') ?>" class="btn btn-outline-secondary btn-sm">Quay lại</a>
+    <a href="<?= viewUrl('/admin/categories') ?>" class="btn btn-outline-secondary btn-sm">Quay lại</a>
 </div>
 
 <div class="ui-style-11 card border-0 shadow-sm">
     <div class="card-body p-4">
-        <form action="<?= SecurityHelper::url('/admin/categories/store') ?>" method="POST">
-            <?= SecurityHelper::csrfField() ?>
+        <form action="<?= viewUrl('/admin/categories/store') ?>" method="POST">
+            <?= viewCsrfField() ?>
 
             <div class="mb-3">
                 <label class="form-label small fw-semibold">Tên danh mục / Thương hiệu <span class="text-danger">*</span></label>

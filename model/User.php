@@ -1,80 +1,88 @@
-
-// Model trống.
-
 <?php
+/**
+ * Model Tài khoản phía Khách hàng (Client)
+ * Bảng sử dụng: users, roles
+ */
+require_once __DIR__ . '/../config/pdo.php';
 
-class User
+/**
+ * Tìm người dùng theo địa chỉ email (kèm tên vai trò role_name)
+ */
+function getUserByEmail($email)
 {
-    private PDO $pdo;
+    $sql = "SELECT u.*, r.role_name
+            FROM users u
+            INNER JOIN roles r ON u.role_id = r.role_id
+            WHERE u.email = ?
+            LIMIT 1";
 
-    // Nhận kết nối database từ Router
-    public function __construct(PDO $pdo)
-    {
-        $this->pdo = $pdo;
-    }
-
-    // Tìm người dùng theo email
-    public function findByEmail(string $email): ?array
-    {
-        $sql = "SELECT u.*, r.role_name
-                FROM users u
-                INNER JOIN roles r ON u.role_id = r.role_id
-                WHERE u.email = :email
-                LIMIT 1";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute(['email' => $email]);
-
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        return $user ?: null;
-    }
-
-    // Lấy ID vai trò theo tên
-    public function getRoleIdByName(string $roleName): ?int
-    {
-        $sql = "SELECT role_id
-                FROM roles
-                WHERE role_name = :role_name
-                LIMIT 1";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute(['role_name' => $roleName]);
-
-        $roleId = $stmt->fetchColumn();
-
-        return $roleId !== false ? (int) $roleId : null;
-    }
-
-    // Thêm tài khoản khách hàng
-    public function createCustomer(
-        string $fullName,
-        string $email,
-        string $passwordHash,
-        string $phone,
-        ?string $address
-    ): bool {
-        $roleId = $this->getRoleIdByName('customer');
-
-        if ($roleId === null) {
-            return false;
-        }
-
-        $sql = "INSERT INTO users
-                (role_id, full_name, email, password_hash, phone, address)
-                VALUES
-                (:role_id, :full_name, :email, :password_hash, :phone, :address)";
-
-        $stmt = $this->pdo->prepare($sql);
-
-        return $stmt->execute([
-            'role_id' => $roleId,
-            'full_name' => $fullName,
-            'email' => $email,
-            'password_hash' => $passwordHash,
-            'phone' => $phone,
-            'address' => $address
-        ]);
-    }
+    return pdo_query_one($sql, $email);
 }
 
+/**
+ * Lấy thông tin tài khoản theo user_id (kèm tên vai trò role_name)
+ */
+function getUserById($userId)
+{
+    $sql = "SELECT u.*, r.role_name
+            FROM users u
+            INNER JOIN roles r ON u.role_id = r.role_id
+            WHERE u.user_id = ?
+            LIMIT 1";
+
+    return pdo_query_one($sql, (int) $userId);
+}
+
+/**
+ * Lấy mã vai trò (role_id) từ tên vai trò (admin, employee, customer)
+ */
+function getRoleIdByName($roleName)
+{
+    $sql    = "SELECT role_id FROM roles WHERE role_name = ? LIMIT 1";
+    $roleId = pdo_query_value($sql, $roleName);
+
+    return $roleId !== null ? (int) $roleId : null;
+}
+
+/**
+ * Tạo tài khoản khách hàng mới khi đăng ký
+ * Lưu status = '1' (hoạt động) thống nhất với hệ thống quản trị
+ */
+function createCustomerUser($fullName, $email, $passwordHash, $phone, $address = null)
+{
+    $roleId = getRoleIdByName('customer');
+    if ($roleId === null) {
+        return false;
+    }
+
+    $sql = "INSERT INTO users
+                (role_id, full_name, email, password_hash, phone, address, status)
+            VALUES
+                (?, ?, ?, ?, ?, ?, '1')";
+
+    return pdo_execute($sql, $roleId, $fullName, $email, $passwordHash, $phone, $address);
+}
+
+/**
+ * Cập nhật thông tin hồ sơ cá nhân của khách hàng
+ */
+function updateUserProfile($userId, $fullName, $phone, $address)
+{
+    $sql = "UPDATE users
+            SET full_name = ?, phone = ?, address = ?
+            WHERE user_id = ?";
+
+    return pdo_execute($sql, $fullName, $phone, $address, (int) $userId);
+}
+
+/**
+ * Cập nhật mật khẩu mới (đã được mã hóa bằng password_hash)
+ */
+function updateUserPassword($userId, $newPasswordHash)
+{
+    $sql = "UPDATE users
+            SET password_hash = ?
+            WHERE user_id = ?";
+
+    return pdo_execute($sql, $newPasswordHash, (int) $userId);
+}

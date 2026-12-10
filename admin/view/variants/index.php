@@ -1,26 +1,25 @@
 <?php
 
-use App\Helpers\SecurityHelper;
 
 $productId = (int)($product['product_id'] ?? $product['id'] ?? 0);
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
-        <h1 class="h4 fw-bold mb-1">Quản lý biến thể: <?= SecurityHelper::e($product['product_name'] ?? $product['name'] ?? '') ?></h1>
+        <h1 class="h4 fw-bold mb-1">Quản lý biến thể: <?= viewE($product['product_name'] ?? $product['name'] ?? '') ?></h1>
         <p class="text-muted small mb-0">
-            Thương hiệu: <strong><?= SecurityHelper::e($product['brand'] ?? $product['category_name'] ?? '') ?></strong> •
+            Thương hiệu: <strong><?= viewE($product['brand'] ?? $product['category_name'] ?? '') ?></strong> •
             Mỗi tổ hợp <strong>RAM + Dung lượng + Màu sắc</strong> là duy nhất.
         </p>
     </div>
     <div class="d-flex gap-2">
-        <a href="<?= SecurityHelper::url('/admin/products/' . $productId . '/images') ?>" class="btn btn-outline-info btn-sm">
+        <a href="<?= viewUrl('/admin/products/' . $productId . '/images') ?>" class="btn btn-outline-info btn-sm">
             <i class="bi bi-images me-1"></i>Quản lý ảnh
         </a>
-        <a href="<?= SecurityHelper::url('/admin/products/edit/' . $productId) ?>" class="btn btn-outline-primary btn-sm">
+        <a href="<?= viewUrl('/admin/products/edit/' . $productId) ?>" class="btn btn-outline-primary btn-sm">
             <i class="bi bi-pencil me-1"></i>Sửa thông tin máy
         </a>
-        <a href="<?= SecurityHelper::url('/admin/products') ?>" class="btn btn-outline-secondary btn-sm">Quay lại</a>
+        <a href="<?= viewUrl('/admin/products') ?>" class="btn btn-outline-secondary btn-sm">Quay lại</a>
     </div>
 </div>
 
@@ -65,7 +64,7 @@ $error = $_GET['error'] ?? '';
 <?php if (is_string($error) && isset($errorMessages[$error])): ?>
     <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-4"
         role="alert">
-        <?= SecurityHelper::e($errorMessages[$error]) ?>
+        <?= viewE($errorMessages[$error]) ?>
         <button type="button"
             class="btn-close"
             data-bs-dismiss="alert"
@@ -80,8 +79,8 @@ $error = $_GET['error'] ?? '';
             <div class="card-body p-4">
                 <h2 class="h6 fw-bold mb-3"><i class="bi bi-plus-circle text-danger me-1"></i>Thêm biến thể mới</h2>
 
-                <form data-mvc-form="true" data-validate="variant" method="POST" action="<?= SecurityHelper::url('/admin/products/' . $productId . '/variants/store') ?>">
-                    <?= SecurityHelper::csrfField() ?>
+                <form data-mvc-form="true" data-validate="variant" method="POST" action="<?= viewUrl('/admin/products/' . $productId . '/variants/store') ?>">
+                    <?= viewCsrfField() ?>
 
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">RAM (GB) <span class="text-danger">*</span></label>
@@ -114,10 +113,10 @@ $error = $_GET['error'] ?? '';
                     </div>
 
                     <div class="mb-4">
-                        <label class="form-label small fw-semibold">Khuyến mãi</label>
+                        <label class="form-label small fw-semibold">Trạng thái mở bán</label>
                         <select name="is_on_sale" class="form-select">
-                            <option value="1">Có khuyến mãi</option>
-                            <option value="0" selected>Không khuyến mãi</option>
+                            <option value="1" selected>Đang mở bán</option>
+                            <option value="0">Tạm ẩn</option>
                         </select>
                     </div>
 
@@ -151,28 +150,28 @@ $error = $_GET['error'] ?? '';
                             <?php if (!empty($variants)): ?>
                                 <?php foreach ($variants as $v): ?>
                                     <tr>
-                                        <td class="fw-semibold"><?= SecurityHelper::e($v['ram']) ?> GB</td>
-                                        <td><span class="badge bg-light text-dark border"><?= SecurityHelper::e($v['storage']) ?> GB</span></td>
-                                        <td><?= SecurityHelper::e($v['color']) ?></td>
-                                        <td><code><?= SecurityHelper::e($v['sku']) ?></code></td>
+                                        <td class="fw-semibold"><?= viewE($v['ram']) ?> GB</td>
+                                        <td><span class="badge bg-light text-dark border"><?= viewE($v['storage']) ?> GB</span></td>
+                                        <td><?= viewE($v['color']) ?></td>
+                                        <td><code><?= viewE($v['sku']) ?></code></td>
                                         <td class="text-end fw-bold text-danger">
-                                            <?= SecurityHelper::formatPrice($v['sale_price'] ?? $v['price'] ?? 0) ?>
+                                            <?= viewPrice($v['sale_price'] ?? $v['price'] ?? 0) ?>
                                         </td>
                                         <td>
                                             <?= (int) ($v['stock_quantity'] ?? $v['stock'] ?? 0) ?> /
-                                            <?= ((int) ($v['is_on_sale'] ?? 0) === 1) ? '<span class="badge bg-warning text-dark">KM</span>' : 'Thường' ?>
+                                            <?= ((int) ($v['is_on_sale'] ?? 0) === 1) ? '<span class="badge bg-success">Mở bán</span>' : '<span class="badge bg-secondary">Ẩn</span>' ?>
                                         </td>
                                         <td class="text-end text-nowrap">
-                                            <a href="<?= SecurityHelper::url('/admin/variants/edit/' . (int)$v['variant_id']) ?>"
+                                            <a href="<?= viewUrl('/admin/variants/edit/' . (int)$v['variant_id']) ?>"
                                                 class="btn btn-sm btn-outline-primary">
                                                 <i class="bi bi-pencil"></i> Sửa
                                             </a>
                                             <form method="POST"
-                                                action="<?= SecurityHelper::url('/admin/variants/delete') ?>"
+                                                action="<?= viewUrl('/admin/variants/delete') ?>"
                                                 class="d-inline"
                                                 onsubmit="return confirm('Bạn có chắc chắn muốn xóa biến thể này không?');">
 
-                                                <?= SecurityHelper::csrfField() ?>
+                                                <?= viewCsrfField() ?>
 
                                                 <input type="hidden"
                                                     name="variant_id"

@@ -1,196 +1,159 @@
-
 <?php
+/**
+ * Model Quản lý Danh mục phía Admin
+ * Bảng sử dụng: categories, products
+ */
+require_once __DIR__ . '/../../config/pdo.php';
 
-class Category
+/**
+ * Lấy danh sách tất cả danh mục (có hỗ trợ tìm kiếm theo tên, slug, mô tả)
+ */
+function getAllCategories($keyword = '')
 {
-    private $pdo;
+    $sql = "SELECT
+                c.category_id AS id,
+                c.category_name AS name,
+                c.slug,
+                c.description,
+                c.is_visible AS status,
+                COUNT(p.product_id) AS product_count
+            FROM categories c
+            LEFT JOIN products p ON c.category_id = p.category_id
+            WHERE 1 = 1";
 
-    // Nhận kết nối database
-    public function __construct($pdo)
-    {
-        $this->pdo = $pdo;
+    $params = [];
+
+    if ($keyword !== '') {
+        $sql     .= " AND (c.category_name LIKE ? OR c.slug LIKE ? OR c.description LIKE ?)";
+        $like     = '%' . $keyword . '%';
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;
     }
 
-    // Lấy danh sách danh mục và tìm kiếm
-    public function getAll($keyword = '')
-    {
-        $sql = "SELECT
-                    c.category_id AS id,
-                    c.category_name AS name,
-                    c.slug,
-                    c.description,
-                    c.is_visible AS status,
-                    COUNT(p.product_id) AS product_count
-                FROM categories c
-                LEFT JOIN products p
-                    ON c.category_id = p.category_id
-                WHERE 1 = 1";
+    $sql .= " GROUP BY c.category_id, c.category_name, c.slug, c.description, c.is_visible
+              ORDER BY c.category_id DESC";
 
-        $params = [];
+    return pdo_query($sql, $params);
+}
 
-        // Tìm kiếm theo tên, slug hoặc mô tả
-        if ($keyword !== '') {
-            $sql .= " AND (
-                c.category_name LIKE :name
-                OR c.slug LIKE :slug
-                OR c.description LIKE :description
-            )";
+/**
+ * Lấy thông tin 1 danh mục theo ID
+ */
+function getCategoryById($id)
+{
+    $sql = "SELECT
+                category_id AS id,
+                category_name AS name,
+                slug,
+                description,
+                is_visible AS status
+            FROM categories
+            WHERE category_id = ?
+            LIMIT 1";
 
-            $params['name'] = '%' . $keyword . '%';
-            $params['slug'] = '%' . $keyword . '%';
-            $params['description'] = '%' . $keyword . '%';
-        }
+    return pdo_query_one($sql, (int) $id);
+}
 
-        // Nhóm và sắp xếp danh mục
-        $sql .= " GROUP BY
-                    c.category_id,
-                    c.category_name,
-                    c.slug,
-                    c.description,
-                    c.is_visible
-                  ORDER BY c.category_id DESC";
-
-        $stmt = $this->pdo->prepare($sql);
-
-        $stmt->execute($params);
-
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+/**
+ * Kiểm tra slug danh mục đã tồn tại hay chưa
+ */
+function categorySlugExists($slug, $excludeId = null)
+{
+    if ($excludeId !== null) {
+        $sql = "SELECT COUNT(*) FROM categories WHERE slug = ? AND category_id <> ?";
+        return (int) pdo_query_value($sql, $slug, (int) $excludeId) > 0;
     }
 
-    // Kiểm tra slug đã tồn tại hay chưa
-    public function slugExists(string $slug, ?int $excludeId = null): bool
-    {
-        $sql = "SELECT COUNT(*) FROM categories WHERE slug = :slug";
-        $params = ['slug' => $slug];
+    $sql = "SELECT COUNT(*) FROM categories WHERE slug = ?";
+    return (int) pdo_query_value($sql, $slug) > 0;
+}
 
-        if ($excludeId !== null) {
-            $sql .= " AND category_id <> :exclude_id";
-            $params['exclude_id'] = $excludeId;
-        }
+/**
+ * Chuyển chuỗi tiếng Việt có dấu thành slug không dấu dùng cho URL
+ */
+function convertCategoryNameToSlug($text)
+{
+    $text = mb_strtolower(trim((string) $text), 'UTF-8');
 
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
+    $vietnameseMap = [
+        'a' => 'á|à|ả|ã|ạ|ă|ắ|ằ|ẳ|ẵ|ặ|â|ấ|ầ|ẩ|ẫ|ậ',
+        'd' => 'đ',
+        'e' => 'é|è|ẻ|ẽ|ẹ|ê|ế|ề|ể|ễ|ệ',
+        'i' => 'í|ì|ỉ|ĩ|ị',
+        'o' => 'ó|ò|ỏ|õ|ọ|ô|ố|ồ|ổ|ỗ|ộ|ơ|ớ|ờ|ở|ỡ|ợ',
+        'u' => 'ú|ù|ủ|ũ|ụ|ư|ứ|ừ|ử|ữ|ự',
+        'y' => 'ý|ỳ|ỷ|ỹ|ỵ',
+    ];
 
-        return (int) $stmt->fetchColumn() > 0;
+    foreach ($vietnameseMap as $ascii => $pattern) {
+        $text = preg_replace('/(' . $pattern . ')/u', $ascii, $text) ?? $text;
     }
 
-    // Tạo slug duy nhất từ tên danh mục
-    public function generateUniqueSlug(string $name, ?int $excludeId = null): string
-    {
-        $baseSlug = $this->toSlug($name);
-        if ($baseSlug === '') {
-            $baseSlug = 'danh-muc';
-        }
+    $text = preg_replace('/[^a-z0-9]+/', '-', $text) ?? $text;
+    return trim($text, '-');
+}
 
-        $slug = $baseSlug;
-        $counter = 2;
-
-        while ($this->slugExists($slug, $excludeId)) {
-            $slug = $baseSlug . '-' . $counter;
-            $counter++;
-        }
-
-        return $slug;
+/**
+ * Tạo slug duy nhất không bị trùng trong bảng categories
+ */
+function createUniqueCategorySlug($name, $excludeId = null)
+{
+    $baseSlug = convertCategoryNameToSlug($name);
+    if ($baseSlug === '') {
+        $baseSlug = 'danh-muc';
     }
 
-    // Thêm mới danh mục
-    public function create(string $name, string $slug, int $isVisible = 1, ?string $description = null): int
-    {
-        $sql = "INSERT INTO categories (category_name, slug, is_visible, description)
-                VALUES (:name, :slug, :is_visible, :description)";
+    $slug    = $baseSlug;
+    $counter = 2;
 
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([
-            'name' => $name,
-            'slug' => $slug,
-            'is_visible' => $isVisible === 1 ? 1 : 0,
-            'description' => ($description !== null && trim($description) !== '') ? trim($description) : null,
-        ]);
-
-        return (int) $this->pdo->lastInsertId();
+    while (categorySlugExists($slug, $excludeId)) {
+        $slug = $baseSlug . '-' . $counter;
+        $counter++;
     }
 
-    // Lấy thông tin một danh mục theo ID
-    public function findById(int $id): ?array
-    {
-        $sql = "SELECT
-                    category_id AS id,
-                    category_name AS name,
-                    slug,
-                    description,
-                    is_visible AS status
-                FROM categories
-                WHERE category_id = :id
-                LIMIT 1";
+    return $slug;
+}
 
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute(['id' => $id]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+/**
+ * Thêm mới danh mục
+ */
+function createCategory($name, $slug, $isVisible = 1, $description = null)
+{
+    $sql  = "INSERT INTO categories (category_name, slug, is_visible, description)
+             VALUES (?, ?, ?, ?)";
+    $desc = ($description !== null && trim($description) !== '') ? trim($description) : null;
 
-        return $row ?: null;
-    }
+    return pdo_execute_return_id($sql, $name, $slug, ((int) $isVisible === 1 ? 1 : 0), $desc);
+}
 
-    // Cập nhật thông tin danh mục
-    public function update(int $id, string $name, string $slug, int $isVisible = 1, ?string $description = null): bool
-    {
-        $sql = "UPDATE categories
-                SET category_name = :name,
-                    slug = :slug,
-                    is_visible = :is_visible,
-                    description = :description
-                WHERE category_id = :id";
+/**
+ * Cập nhật thông tin danh mục
+ */
+function updateCategory($id, $name, $slug, $isVisible = 1, $description = null)
+{
+    $sql  = "UPDATE categories
+             SET category_name = ?, slug = ?, is_visible = ?, description = ?
+             WHERE category_id = ?";
+    $desc = ($description !== null && trim($description) !== '') ? trim($description) : null;
 
-        $stmt = $this->pdo->prepare($sql);
+    return pdo_execute($sql, $name, $slug, ((int) $isVisible === 1 ? 1 : 0), $desc, (int) $id);
+}
 
-        return $stmt->execute([
-            'id' => $id,
-            'name' => $name,
-            'slug' => $slug,
-            'is_visible' => $isVisible === 1 ? 1 : 0,
-            'description' => ($description !== null && trim($description) !== '') ? trim($description) : null,
-        ]);
-    }
+/**
+ * Đếm số sản phẩm đang thuộc danh mục (dùng để chặn xóa danh mục có sản phẩm)
+ */
+function countProductsInCategory($id)
+{
+    $sql = "SELECT COUNT(*) FROM products WHERE category_id = ?";
+    return (int) pdo_query_value($sql, (int) $id);
+}
 
-    // Đếm số sản phẩm đang thuộc danh mục
-    public function countProducts(int $id): int
-    {
-        $sql = "SELECT COUNT(*) FROM products WHERE category_id = :id";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute(['id' => $id]);
-
-        return (int) $stmt->fetchColumn();
-    }
-
-    // Xóa danh mục theo ID
-    public function delete(int $id): bool
-    {
-        $sql = "DELETE FROM categories WHERE category_id = :id";
-        $stmt = $this->pdo->prepare($sql);
-
-        return $stmt->execute(['id' => $id]);
-    }
-
-    // Chuẩn hóa chuỗi tiếng Việt sang slug URL
-    private function toSlug(string $text): string
-    {
-        $text = mb_strtolower(trim($text), 'UTF-8');
-
-        $vietnameseMap = [
-            'a' => 'á|à|ả|ã|ạ|ă|ắ|ằ|ẳ|ẵ|ặ|â|ấ|ầ|ẩ|ẫ|ậ',
-            'd' => 'đ',
-            'e' => 'é|è|ẻ|ẽ|ẹ|ê|ế|ề|ể|ễ|ệ',
-            'i' => 'í|ì|ỉ|ĩ|ị',
-            'o' => 'ó|ò|ỏ|õ|ọ|ô|ố|ồ|ổ|ỗ|ộ|ơ|ớ|ờ|ở|ỡ|ợ',
-            'u' => 'ú|ù|ủ|ũ|ụ|ư|ứ|ừ|ử|ữ|ự',
-            'y' => 'ý|ỳ|ỷ|ỹ|ỵ',
-        ];
-
-        foreach ($vietnameseMap as $ascii => $pattern) {
-            $text = preg_replace('/(' . $pattern . ')/u', $ascii, $text) ?? $text;
-        }
-
-        $text = preg_replace('/[^a-z0-9]+/', '-', $text) ?? $text;
-
-        return trim($text, '-');
-    }
+/**
+ * Xóa danh mục theo ID
+ */
+function deleteCategory($id)
+{
+    $sql = "DELETE FROM categories WHERE category_id = ?";
+    return pdo_execute($sql, (int) $id);
 }

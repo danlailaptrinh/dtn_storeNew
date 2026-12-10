@@ -20,6 +20,7 @@ $queryBase = [
 
 <!-- BỘ LỌC & SẮP XẾP -->
 <form action="<?= viewUrl('/products') ?>" method="GET" class="card border-0 shadow-sm mb-4">
+    <input type="hidden" name="route" value="/products">
     <div class="card-body">
         <div class="row g-3 align-items-end">
             <div class="col-md-3">
@@ -95,7 +96,7 @@ $queryBase = [
                     <?php
                     $params         = array_filter($queryBase, fn($v) => $v !== '' && $v !== null);
                     $params['page'] = $i;
-                    $pageUrl        = viewUrl('/products') . '?' . http_build_query($params);
+                    $pageUrl        = viewUrl('/products?' . http_build_query($params));
                     ?>
                     <li class="page-item <?= $i === $currentPage ? 'active' : '' ?>">
                         <a class="page-link <?= $i === $currentPage ? 'bg-danger border-danger' : 'text-danger' ?>" href="<?= viewE($pageUrl) ?>">

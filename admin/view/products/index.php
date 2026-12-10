@@ -1,6 +1,5 @@
 <?php
 
-use App\Helpers\SecurityHelper;
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
@@ -8,7 +7,7 @@ use App\Helpers\SecurityHelper;
         <h1 class="h4 fw-bold mb-1">Quản lý sản phẩm điện thoại</h1>
         <p class="text-muted small mb-0">Tổng số: <strong><?= (int) ($totalItems ?? 0) ?></strong> dòng điện thoại</p>
     </div>
-    <a href="<?= SecurityHelper::url('/admin/products/create') ?>" class="btn btn-dtd">
+    <a href="<?= viewUrl('/admin/products/create') ?>" class="btn btn-dtd">
         <i class="bi bi-plus-circle me-1"></i>Thêm điện thoại mới
     </a>
 </div>
@@ -51,7 +50,7 @@ $deleteError = $_GET['error'] ?? '';
 <?php if (is_string($deleteError) && isset($deleteErrors[$deleteError])): ?>
     <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-4"
         role="alert">
-        <?= SecurityHelper::e($deleteErrors[$deleteError]) ?>
+        <?= viewE($deleteErrors[$deleteError]) ?>
         <button type="button"
             class="btn-close"
             data-bs-dismiss="alert"
@@ -61,13 +60,13 @@ $deleteError = $_GET['error'] ?? '';
 <?php endif; ?>
 
 
-<form action="<?= SecurityHelper::url('/admin/products') ?>" method="GET" class="card border-0 shadow-sm mb-4">
+<form action="<?= viewUrl('/admin/products') ?>" method="GET" class="card border-0 shadow-sm mb-4">
     <input type="hidden" name="route" value="/admin/products">
     <div class="card-body">
         <div class="row g-3 align-items-end">
             <div class="col-md-5">
                 <label class="form-label small fw-semibold">Tìm kiếm theo tên điện thoại</label>
-                <input type="text" name="keyword" class="form-control" value="<?= SecurityHelper::e($keyword ?? '') ?>" placeholder="VD: iPhone, Galaxy S25...">
+                <input type="text" name="keyword" class="form-control" value="<?= viewE($keyword ?? '') ?>" placeholder="VD: iPhone, Galaxy S25...">
             </div>
             <div class="col-md-4">
                 <label class="form-label small fw-semibold">Lọc theo danh mục</label>
@@ -76,7 +75,7 @@ $deleteError = $_GET['error'] ?? '';
                     <?php if (!empty($categories)): ?>
                         <?php foreach ($categories as $cat): ?>
                             <option value="<?= (int) $cat['id'] ?>" <?= (int) ($categoryId ?? 0) === (int) $cat['id'] ? 'selected' : '' ?>>
-                                <?= SecurityHelper::e($cat['name']) ?>
+                                <?= viewE($cat['name']) ?>
                             </option>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -84,7 +83,7 @@ $deleteError = $_GET['error'] ?? '';
             </div>
             <div class="col-md-3 d-flex gap-2">
                 <button type="submit" class="btn btn-dtd w-100"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
-                <a href="<?= SecurityHelper::url('/admin/products') ?>" class="btn btn-outline-secondary">Đặt lại</a>
+                <a href="<?= viewUrl('/admin/products') ?>" class="btn btn-outline-secondary">Đặt lại</a>
             </div>
         </div>
     </div>
@@ -112,31 +111,31 @@ $deleteError = $_GET['error'] ?? '';
                             <td>
                                 <div class="d-flex align-items-center gap-2">
                                     <img
-                                        src="<?= SecurityHelper::productImage($p['primary_image'] ?? '') ?>"
-                                        alt="<?= SecurityHelper::e($p['name']) ?>"
+                                        src="<?= viewImage($p['primary_image'] ?? '') ?>"
+                                        alt="<?= viewE($p['name']) ?>"
                                         style="width: 48px; height: 48px; object-fit: contain;"
                                         class="border rounded bg-white p-1">
                                     <div>
-                                        <div class="fw-semibold"><?= SecurityHelper::e($p['name']) ?></div>
+                                        <div class="fw-semibold"><?= viewE($p['name']) ?></div>
                                         <?php if ((int) ($p['is_featured'] ?? 0) === 1): ?>
                                             <span class="ui-style-17 badge bg-warning text-dark">Nổi bật</span>
                                         <?php endif; ?>
                                     </div>
                                 </div>
                             </td>
-                            <td><span class="badge bg-light text-dark border"><?= SecurityHelper::e($p['category_name'] ?? $p['brand'] ?? '') ?></span></td>
+                            <td><span class="badge bg-light text-dark border"><?= viewE($p['category_name'] ?? $p['brand'] ?? '') ?></span></td>
                             <td class="small">
                                 <?php if ($p['min_price'] !== null): ?>
-                                    <span class="fw-bold text-danger"><?= SecurityHelper::formatPrice($p['min_price']) ?></span>
+                                    <span class="fw-bold text-danger"><?= viewPrice($p['min_price']) ?></span>
                                     <?php if ((float) $p['max_price'] > (float) $p['min_price']): ?>
-                                        <span class="text-muted"> - <?= SecurityHelper::formatPrice($p['max_price']) ?></span>
+                                        <span class="text-muted"> - <?= viewPrice($p['max_price']) ?></span>
                                     <?php endif; ?>
                                 <?php else: ?>
                                     <span class="text-warning fw-semibold">Chưa có biến thể</span>
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <a href="<?= SecurityHelper::url('/admin/products/' . (int) $p['id'] . '/variants') ?>" class="btn btn-sm btn-outline-dark">
+                                <a href="<?= viewUrl('/admin/products/' . (int) $p['id'] . '/variants') ?>" class="btn btn-sm btn-outline-dark">
                                     <i class="bi bi-cpu me-1"></i><?= (int) ($p['variant_count'] ?? 0) ?> biến thể
                                 </a>
                             </td>
@@ -146,17 +145,17 @@ $deleteError = $_GET['error'] ?? '';
                                     : '<span class="badge bg-secondary">Ẩn</span>' ?>
                             </td>
                             <td class="text-end text-nowrap">
-                                <a href="<?= SecurityHelper::url('/admin/products/' . (int) $p['id'] . '/images') ?>" class="btn btn-sm btn-outline-info" title="Quản lý ảnh">
+                                <a href="<?= viewUrl('/admin/products/' . (int) $p['id'] . '/images') ?>" class="btn btn-sm btn-outline-info" title="Quản lý ảnh">
                                     <i class="bi bi-images"></i> Ảnh
                                 </a>
-                                <a href="<?= SecurityHelper::url('/admin/products/edit/' . (int) $p['id']) ?>" class="btn btn-sm btn-outline-primary" title="Sửa">
+                                <a href="<?= viewUrl('/admin/products/edit/' . (int) $p['id']) ?>" class="btn btn-sm btn-outline-primary" title="Sửa">
                                     <i class="bi bi-pencil"></i> Sửa
                                 </a>
                                 <form method="POST"
-                                    action="<?= SecurityHelper::url('/admin/products/delete') ?>"
+                                    action="<?= viewUrl('/admin/products/delete') ?>"
                                     class="d-inline"
                                     onsubmit="return confirm('Bạn có chắc chắn muốn xóa sản phẩm này và toàn bộ biến thể của nó không?');">
-                                    <?= SecurityHelper::csrfField() ?>
+                                    <?= viewCsrfField() ?>
                                     <input type="hidden"
                                         name="product_id"
                                         value="<?= (int)$p['id'] ?>">
@@ -183,14 +182,14 @@ $deleteError = $_GET['error'] ?? '';
         <ul class="pagination">
             <?php for ($i = 1; $i <= $totalPages; $i++): ?>
                 <?php
-                $url = SecurityHelper::url('/admin/products') . '&' . http_build_query(array_filter([
+                $url = viewUrl('/admin/products') . '&' . http_build_query(array_filter([
                     'keyword'     => $keyword ?? '',
                     'category_id' => !empty($categoryId) ? $categoryId : '',
                     'page'        => $i,
                 ]));
                 ?>
                 <li class="page-item <?= $i === ($currentPage ?? 1) ? 'active' : '' ?>">
-                    <a class="page-link <?= $i === ($currentPage ?? 1) ? 'bg-danger border-danger' : 'text-danger' ?>" href="<?= SecurityHelper::e($url) ?>"><?= $i ?></a>
+                    <a class="page-link <?= $i === ($currentPage ?? 1) ? 'bg-danger border-danger' : 'text-danger' ?>" href="<?= viewE($url) ?>"><?= $i ?></a>
                 </li>
             <?php endfor; ?>
         </ul>
