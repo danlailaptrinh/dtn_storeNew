@@ -1,6 +1,32 @@
 <?php
-
+$pendingReviewProducts = $pendingReviewProducts ?? [];
 ?>
+
+<?php if (!empty($pendingReviewProducts)): ?>
+    <!-- THÔNG BÁO NHẮC ĐÁNH GIÁ SẢN PHẨM ĐÃ NHẬN HÀNG -->
+    <div class="alert alert-warning border-warning shadow-sm mb-4" role="alert">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="fw-bold">
+                <i class="bi bi-star-fill text-warning me-2"></i>
+                Bạn có <?= count($pendingReviewProducts) ?> sản phẩm từ đơn hàng đã giao thành công chưa đánh giá
+            </div>
+            <a href="<?= viewUrl('/orders') ?>" class="small text-decoration-none fw-semibold text-dark">
+                Xem lịch sử đơn hàng <i class="bi bi-chevron-right"></i>
+            </a>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <?php foreach ($pendingReviewProducts as $item): ?>
+                <div class="bg-white border rounded-2 px-3 py-2 d-flex align-items-center gap-2 small">
+                    <span class="fw-semibold text-dark"><?= viewE($item['product_name']) ?></span>
+                    <span class="text-muted">(Đơn #<?= viewE($item['order_code']) ?>)</span>
+                    <a href="<?= viewUrl('/product/' . $item['product_slug']) ?>#reviews" class="btn btn-dtd btn-sm py-0 px-2">
+                        Đánh giá ngay
+                    </a>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+<?php endif; ?>
 
 <!-- BANNER QUẢNG CÁO -->
 <section class="mb-4">

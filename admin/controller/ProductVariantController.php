@@ -56,8 +56,21 @@ class ProductVariantController
         $salePrice  = trim((string) ($_POST['sale_price'] ?? ''));
         $isOnSale   = ((string) ($_POST['is_on_sale'] ?? '1') === '0') ? 0 : 1;
 
-        if ($sku === '' || $color === '' || $ram === false || $ram < 0 || $storage === false || $storage <= 0 || $stock === false || $stock < 0 || !is_numeric($salePrice) || (float) $salePrice < 0) {
-            setFlash('danger', 'Vui lòng nhập đầy đủ thông tin biến thể hợp lệ.');
+        if (
+            $sku === '' || strlen($sku) > 100 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $sku)
+            || $color === '' || mb_strlen($color, 'UTF-8') > 80
+            || $ram === false || $ram <= 0
+            || $storage === false || $storage <= 0
+            || $stock === false || $stock < 0
+            || !is_numeric($salePrice) || (float) $salePrice <= 0
+        ) {
+            setFlash('danger', 'Thông tin biến thể chưa hợp lệ (RAM > 0, dung lượng > 0, màu sắc không rỗng, giá bán > 0, tồn kho >= 0, mã SKU không dấu).');
+            header('Location: ' . $redirectUrl);
+            exit;
+        }
+
+        if (variantSkuExists($sku)) {
+            setFlash('danger', 'Mã SKU "' . $sku . '" đã được sử dụng cho biến thể khác.');
             header('Location: ' . $redirectUrl);
             exit;
         }
@@ -147,8 +160,21 @@ class ProductVariantController
         $salePrice = trim((string) ($_POST['sale_price'] ?? ''));
         $isOnSale  = ((string) ($_POST['is_on_sale'] ?? '1') === '0') ? 0 : 1;
 
-        if ($sku === '' || $color === '' || $ram === false || $ram < 0 || $storage === false || $storage <= 0 || $stock === false || $stock < 0 || !is_numeric($salePrice) || (float) $salePrice < 0) {
-            setFlash('danger', 'Vui lòng nhập đầy đủ thông tin biến thể hợp lệ.');
+        if (
+            $sku === '' || strlen($sku) > 100 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $sku)
+            || $color === '' || mb_strlen($color, 'UTF-8') > 80
+            || $ram === false || $ram <= 0
+            || $storage === false || $storage <= 0
+            || $stock === false || $stock < 0
+            || !is_numeric($salePrice) || (float) $salePrice <= 0
+        ) {
+            setFlash('danger', 'Thông tin biến thể chưa hợp lệ (RAM > 0, dung lượng > 0, màu sắc không rỗng, giá bán > 0, tồn kho >= 0, mã SKU không dấu).');
+            header('Location: ' . $editUrl);
+            exit;
+        }
+
+        if (variantSkuExists($sku, (int) $variantId)) {
+            setFlash('danger', 'Mã SKU "' . $sku . '" đã được sử dụng cho biến thể khác.');
             header('Location: ' . $editUrl);
             exit;
         }

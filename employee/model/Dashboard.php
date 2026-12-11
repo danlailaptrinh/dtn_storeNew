@@ -13,8 +13,8 @@ function getEmployeeDashboardStats($employeeId)
     $employeeId = (int) $employeeId;
 
     $sql = "SELECT
-                SUM(CASE WHEN oa.status = 'dang_xu_ly' THEN 1 ELSE 0 END) AS total_assigned,
-                SUM(CASE WHEN oa.status = 'dang_xu_ly' AND o.status = 'pending' THEN 1 ELSE 0 END) AS pending_count,
+                SUM(CASE WHEN oa.status = 'dang_xu_ly' AND o.status IN ('pending', 'cho_xac_nhan', 'confirmed', 'shipping') THEN 1 ELSE 0 END) AS total_assigned,
+                SUM(CASE WHEN oa.status = 'dang_xu_ly' AND o.status IN ('pending', 'cho_xac_nhan') THEN 1 ELSE 0 END) AS pending_count,
                 SUM(CASE WHEN oa.status = 'dang_xu_ly' AND o.status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_count,
                 SUM(CASE WHEN oa.status = 'dang_xu_ly' AND o.status = 'shipping' THEN 1 ELSE 0 END) AS shipping_count,
                 SUM(CASE WHEN o.status = 'delivered' THEN 1 ELSE 0 END) AS delivered_count
@@ -52,6 +52,7 @@ function getEmployeeRecentOrders($employeeId, $limit = 8)
                 o.total_amount,
                 o.status,
                 oa.assigned_at,
+                oa.status AS assignment_status,
                 COALESCE(p.status, 'unpaid') AS payment_status
             FROM orders o
             INNER JOIN order_assignments oa ON oa.assignment_id = (
@@ -65,7 +66,7 @@ function getEmployeeRecentOrders($employeeId, $limit = 8)
                 WHERE p2.order_id = o.order_id
             )
             WHERE oa.employee_id = ?
-            ORDER BY oa.assigned_at DESC, o.order_id DESC
+            ORDER BY CASE WHEN oa.status = 'dang_xu_ly' THEN 0 ELSE 1 END ASC, oa.assigned_at DESC, o.order_id DESC
             LIMIT $limit";
 
     return pdo_query($sql, (int) $employeeId);

@@ -6,6 +6,7 @@ include_once __DIR__ . '/../model/Category.php';
 include_once __DIR__ . '/../model/User.php';
 include_once __DIR__ . '/../model/ProductVariant.php';
 include_once __DIR__ . '/../model/Order.php';
+include_once __DIR__ . '/../model/Review.php';
 
 class OrderController
 {
@@ -39,7 +40,7 @@ class OrderController
             }
 
             $v = $variantsMap[$variantId];
-            if ($v['product_status'] !== 'dang_ban' || (int) $v['is_on_sale'] !== 1) {
+            if ($v['product_status'] !== 'dang_ban' || (int) $v['is_on_sale'] !== 1 || (int) ($v['category_visible'] ?? 0) !== 1) {
                 setFlash('danger', 'Sản phẩm "' . $v['product_name'] . '" đã ngừng bán.');
                 header('Location: ' . viewUrl('/cart'));
                 exit;
@@ -273,9 +274,10 @@ class OrderController
         }
         $offset = ($currentPage - 1) * $perPage;
 
-        $orders        = getOrdersByUserId($userId, $perPage, $offset);
-        $navCategories = getVisibleCategories();
-        $pageTitle     = 'Lịch sử đơn hàng | ' . APP_NAME;
+        $orders                = getOrdersByUserId($userId, $perPage, $offset);
+        $pendingReviewProducts = getPendingReviewProductsByUserId($userId);
+        $navCategories         = getVisibleCategories();
+        $pageTitle             = 'Lịch sử đơn hàng | ' . APP_NAME;
 
         include APP_PATH . '/client/layout/header.php';
         include APP_PATH . '/client/orders/history.php';
@@ -299,7 +301,19 @@ class OrderController
             exit;
         }
 
-        $details       = getOrderItems($orderId);
+        $details               = getOrderItems($orderId);
+        $pendingReviewProducts = getPendingReviewProductsByUserId($userId);
+        $reviewedProductIds    = [];
+        $pendingReviewMap      = [];
+
+        // Chỉ kiểm tra trạng thái đánh giá sản phẩm cho đơn hàng đã giao thành công
+        if (($order['status'] ?? '') === 'delivered') {
+            $reviewedProductIds = getReviewedProductIdsByUserId($userId);
+            foreach ($pendingReviewProducts as $pendingItem) {
+                $pendingReviewMap[(int) $pendingItem['product_id']] = true;
+            }
+        }
+
         $navCategories = getVisibleCategories();
         $pageTitle     = 'Chi tiết đơn #' . $order['order_code'] . ' | ' . APP_NAME;
 

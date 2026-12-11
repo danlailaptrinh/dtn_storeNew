@@ -1,5 +1,5 @@
 <?php
-
+$pendingReviewProducts = $pendingReviewProducts ?? [];
 ?>
 
 <div class="row g-4">
@@ -22,6 +22,26 @@
 
     <!-- Danh sách đơn hàng -->
     <div class="col-md-8 col-lg-9">
+        <?php if (!empty($pendingReviewProducts)): ?>
+            <div class="alert alert-warning border-warning shadow-sm mb-3" role="alert">
+                <div class="fw-bold mb-2">
+                    <i class="bi bi-star-fill text-warning me-2"></i>
+                    Bạn có <?= count($pendingReviewProducts) ?> sản phẩm đã nhận hàng chưa đánh giá
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <?php foreach ($pendingReviewProducts as $item): ?>
+                        <div class="bg-white border rounded-2 px-3 py-2 d-flex align-items-center gap-2 small">
+                            <span class="fw-semibold text-dark"><?= viewE($item['product_name']) ?></span>
+                            <span class="text-muted">(Đơn #<?= viewE($item['order_code']) ?>)</span>
+                            <a href="<?= viewUrl('/product/' . $item['product_slug']) ?>#reviews" class="btn btn-dtd btn-sm py-0 px-2">
+                                Đánh giá ngay
+                            </a>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
                 <h1 class="h5 fw-bold mb-0"><i class="bi bi-bag-check text-danger me-2"></i>Lịch sử đơn hàng</h1>

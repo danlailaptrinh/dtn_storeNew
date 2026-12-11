@@ -1,7 +1,8 @@
 <?php
 
-$orderBadge   = viewOrderStatusBadge($order['status'] ?? 'pending');
-$paymentBadge = viewPaymentStatusBadge($order['payment_status'] ?? 'unpaid');
+$orderBadge      = viewOrderStatusBadge($order['status'] ?? 'pending');
+$paymentBadge    = viewPaymentStatusBadge($order['payment_status'] ?? 'unpaid');
+$isUnpaidPayment = in_array($order['payment_status'] ?? 'unpaid', ['unpaid', 'cho_thanh_toan'], true);
 $methodLabel  = ($order['payment_method'] ?? 'cod') === 'qr_simulation'
     ? 'Chuyển khoản QR mô phỏng'
     : 'Thanh toán khi nhận hàng (COD)';
@@ -56,7 +57,7 @@ $methodLabel  = ($order['payment_method'] ?? 'cod') === 'qr_simulation'
             </div>
 
             <div class="d-flex flex-wrap justify-content-center gap-2">
-                <?php if (($order['payment_method'] ?? '') === 'qr_simulation' && ($order['payment_status'] ?? '') === 'unpaid' && ($order['status'] ?? '') !== 'cancelled'): ?>
+                <?php if (($order['payment_method'] ?? '') === 'qr_simulation' && $isUnpaidPayment && ($order['status'] ?? '') !== 'cancelled'): ?>
                     <a href="<?= viewUrl('/orders/' . (int) $order['id'] . '/qr') ?>" class="btn btn-dtd">
                         <i class="bi bi-qr-code-scan me-1"></i>Mở lại mã QR thanh toán
                     </a>

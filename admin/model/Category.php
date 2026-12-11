@@ -150,10 +150,36 @@ function countProductsInCategory($id)
 }
 
 /**
- * Xóa danh mục theo ID
+ * Xóa danh mục an toàn trong Transaction (chặn xóa nếu đang có sản phẩm thuộc danh mục)
+ * Trả về true nếu xóa thành công, false nếu không tìm thấy hoặc còn sản phẩm
  */
 function deleteCategory($id)
 {
-    $sql = "DELETE FROM categories WHERE category_id = ?";
-    return pdo_execute($sql, (int) $id);
+    $conn = pdo_get_connection();
+
+    try {
+        $conn->beginTransaction();
+
+        $stmt = $conn->prepare("SELECT category_id FROM categories WHERE category_id = ? FOR UPDATE");
+        $stmt->execute([(int) $id]);
+        if (!$stmt->fetchColumn()) {
+            $conn->rollBack();
+            return false;
+        }
+
+        if (countProductsInCategory($id) > 0) {
+            $conn->rollBack();
+            return false;
+        }
+
+        pdo_execute("DELETE FROM categories WHERE category_id = ?", (int) $id);
+        $conn->commit();
+        return true;
+    } catch (Throwable $e) {
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+        error_log('Lỗi xóa danh mục: ' . $e->getMessage());
+        return false;
+    }
 }

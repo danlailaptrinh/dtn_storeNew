@@ -106,7 +106,54 @@ $currentQuery = http_build_query(array_filter([
                                 <small class="text-muted"><?= (int) $review['rating'] ?>/5</small>
                             </td>
                             <td class="small text-secondary">
-                                <?= nl2br(viewE($review['comment'])) ?>
+                                <div><?= nl2br(viewE($review['comment'])) ?></div>
+                                <?php if (!empty($review['order_code'])): ?>
+                                    <div class="text-muted mt-1">Đơn: <span class="font-monospace">#<?= viewE($review['order_code']) ?></span></div>
+                                <?php endif; ?>
+
+                                <?php $hasReply = trim((string) ($review['reply_content'] ?? '')) !== ''; ?>
+                                <?php if ($hasReply): ?>
+                                    <div class="mt-2 p-2 bg-light border-start border-3 border-primary rounded-end">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
+                                            <strong class="text-primary">
+                                                <i class="bi bi-reply-fill me-1"></i>Phản hồi (<?= viewE($review['replied_by_name'] ?: 'Nhân viên') ?>)
+                                            </strong>
+                                            <?php if (!empty($review['replied_at'])): ?>
+                                                <span class="text-muted"><?= viewE(date('d/m/Y H:i', strtotime($review['replied_at']))) ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="text-dark mb-2"><?= nl2br(viewE($review['reply_content'])) ?></div>
+
+                                        <div class="d-flex flex-wrap gap-2 align-items-start">
+                                            <details class="flex-grow-1">
+                                                <summary class="btn btn-sm btn-outline-primary py-0 px-2">Sửa phản hồi</summary>
+                                                <form action="<?= viewUrl('/admin/reviews/reply-update') ?>" method="POST" class="mt-2">
+                                                    <?= viewCsrfField() ?>
+                                                    <input type="hidden" name="review_id" value="<?= (int) $review['id'] ?>">
+                                                    <input type="hidden" name="return_query" value="<?= viewE($currentQuery) ?>">
+                                                    <textarea
+                                                        name="reply_content"
+                                                        rows="2"
+                                                        class="form-control form-control-sm mb-2"
+                                                        minlength="5"
+                                                        maxlength="1000"
+                                                        required
+                                                    ><?= viewE($review['reply_content']) ?></textarea>
+                                                    <button type="submit" class="btn btn-primary btn-sm py-0 px-2">Lưu kiểm duyệt</button>
+                                                </form>
+                                            </details>
+
+                                            <form action="<?= viewUrl('/admin/reviews/reply-delete') ?>" method="POST" onsubmit="return confirm('Xóa câu trả lời này (giữ lại đánh giá gốc của khách)?');">
+                                                <?= viewCsrfField() ?>
+                                                <input type="hidden" name="review_id" value="<?= (int) $review['id'] ?>">
+                                                <input type="hidden" name="return_query" value="<?= viewE($currentQuery) ?>">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">Xóa phản hồi</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="text-muted fst-italic mt-1">Chưa có phản hồi từ nhân viên.</div>
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($isVisible): ?>

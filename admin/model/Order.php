@@ -21,12 +21,16 @@ function buildAdminOrderWhere($keyword, $status, $paymentStatus, $assignment)
         $params[] = $like;
     }
 
-    if ($status !== '') {
+    if ($status === 'pending' || $status === 'cho_xac_nhan') {
+        $where .= " AND o.status IN ('pending', 'cho_xac_nhan')";
+    } elseif ($status !== '') {
         $where   .= " AND o.status = ?";
         $params[] = $status;
     }
 
-    if ($paymentStatus !== '') {
+    if ($paymentStatus === 'unpaid' || $paymentStatus === 'cho_thanh_toan') {
+        $where .= " AND COALESCE(p.status, 'unpaid') IN ('unpaid', 'cho_thanh_toan')";
+    } elseif ($paymentStatus !== '') {
         $where   .= " AND COALESCE(p.status, 'unpaid') = ?";
         $params[] = $paymentStatus;
     }
@@ -147,7 +151,7 @@ function getAdminOrderById($orderId)
         return null;
     }
 
-    // Danh sách sản phẩm snapshot trong đơn
+    // Danh sách sản phẩm snapshot trong đơn (lấy cấu hình đã lưu lúc đặt hàng từ order_details)
     $sqlDetails = "SELECT
                        od.order_detail_id AS id,
                        od.variant_id,
@@ -157,12 +161,8 @@ function getAdminOrderById($orderId)
                        od.unit_price,
                        od.quantity,
                        od.line_total AS subtotal,
-                       od.product_image,
-                       CONCAT(pv.ram, 'GB') AS ram,
-                       CONCAT(pv.storage, 'GB') AS storage,
-                       pv.color
+                       od.product_image
                    FROM order_details od
-                   LEFT JOIN product_variants pv ON pv.variant_id = od.variant_id
                    WHERE od.order_id = ?
                    ORDER BY od.order_detail_id ASC";
     $details = pdo_query($sqlDetails, (int) $orderId);
@@ -184,11 +184,12 @@ function getAdminOrderById($orderId)
                    ORDER BY oa.assigned_at DESC, oa.assignment_id DESC";
     $assignmentHistory = pdo_query($sqlHistory, (int) $orderId);
 
-    // Danh sách nhân viên đang hoạt động (role_id = 2)
-    $sqlEmployees = "SELECT user_id AS id, full_name, email
-                     FROM users
-                     WHERE role_id = 2 AND status IN ('1', 'hoat_dong')
-                     ORDER BY full_name ASC";
+    // Danh sách nhân viên đang hoạt động (vai trò employee)
+    $sqlEmployees = "SELECT u.user_id AS id, u.full_name, u.email
+                     FROM users u
+                     INNER JOIN roles r ON r.role_id = u.role_id
+                     WHERE r.role_name = 'employee' AND u.status IN ('1', 'hoat_dong')
+                     ORDER BY u.full_name ASC";
     $employees = pdo_query($sqlEmployees);
 
     return [
@@ -201,17 +202,19 @@ function getAdminOrderById($orderId)
 
 /**
  * Admin cập nhật trạng thái xử lý đơn hàng trong Transaction
- * - Kiểm tra quy tắc chuyển trạng thái hợp lệ
- * - Tự động hoàn trả tồn kho (chỉ 1 lần) nếu chuyển sang 'cancelled'
- * - Tự động kết thúc phân công nếu đơn hoàn tất hoặc đã hủy
- * - Ghi log vào bảng order_status_history
+ * Quy tắc chuyển trạng thái tuần tự (không cho bỏ qua bước):
+ * - pending   -> confirmed hoặc cancelled
+ * - confirmed -> shipping hoặc cancelled
+ * - shipping  -> delivered
+ * - delivered / cancelled -> không được thay đổi
+ * Chỉ hoàn kho khi hủy ở giai đoạn chưa xuất hàng (pending, confirmed)
  */
 function updateOrderStatusByAdmin($orderId, $newStatus, $adminId, $note = '')
 {
     $allowedNextMap = [
-        'pending'   => ['confirmed', 'shipping', 'delivered', 'cancelled'],
-        'confirmed' => ['shipping', 'delivered', 'cancelled'],
-        'shipping'  => ['delivered', 'cancelled'],
+        'pending'   => ['confirmed', 'cancelled'],
+        'confirmed' => ['shipping', 'cancelled'],
+        'shipping'  => ['delivered'],
         'delivered' => [],
         'cancelled' => [],
     ];
@@ -221,6 +224,7 @@ function updateOrderStatusByAdmin($orderId, $newStatus, $adminId, $note = '')
     try {
         $conn->beginTransaction();
 
+        // Khóa bản ghi đơn hàng để kiểm tra trạng thái hiện tại và tránh cập nhật/hoàn kho 2 lần
         $stmt = $conn->prepare("SELECT order_id, status FROM orders WHERE order_id = ? FOR UPDATE");
         $stmt->execute([(int) $orderId]);
         $order = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -230,26 +234,30 @@ function updateOrderStatusByAdmin($orderId, $newStatus, $adminId, $note = '')
             return ['success' => false, 'message' => 'Không tìm thấy đơn hàng.'];
         }
 
-        $oldStatus = $order['status'];
-        $allowed   = $allowedNextMap[$oldStatus] ?? [];
+        $oldStatus        = (string) $order['status'];
+        $normalizedStatus = ($oldStatus === 'cho_xac_nhan') ? 'pending' : $oldStatus;
+        $allowed          = $allowedNextMap[$normalizedStatus] ?? [];
 
         if (!in_array($newStatus, $allowed, true)) {
             $conn->rollBack();
-            return ['success' => false, 'message' => 'Không thể chuyển trạng thái đơn hàng theo hướng này.'];
+            return ['success' => false, 'message' => 'Không thể chuyển trạng thái đơn hàng theo hướng này (phải đi đúng từng bước).'];
         }
 
         // Cập nhật trạng thái mới cho đơn hàng
         pdo_execute("UPDATE orders SET status = ? WHERE order_id = ?", $newStatus, (int) $orderId);
 
-        // Nếu hủy đơn (từ trạng thái chưa hủy) thì hoàn lại tồn kho
-        if ($newStatus === 'cancelled' && $oldStatus !== 'cancelled') {
+        // Chỉ hoàn kho khi đơn bị hủy ở giai đoạn chưa xuất hàng (pending hoặc confirmed)
+        if ($newStatus === 'cancelled' && in_array($normalizedStatus, ['pending', 'confirmed'], true)) {
             $items = pdo_query("SELECT variant_id, quantity FROM order_details WHERE order_id = ?", (int) $orderId);
             foreach ($items as $item) {
-                pdo_execute(
-                    "UPDATE product_variants SET stock_quantity = stock_quantity + ? WHERE variant_id = ?",
-                    (int) $item['quantity'],
-                    (int) $item['variant_id']
-                );
+                $qty = (int) $item['quantity'];
+                if ($qty > 0) {
+                    pdo_execute(
+                        "UPDATE product_variants SET stock_quantity = stock_quantity + ? WHERE variant_id = ?",
+                        $qty,
+                        (int) $item['variant_id']
+                    );
+                }
             }
         }
 
@@ -284,55 +292,80 @@ function updateOrderStatusByAdmin($orderId, $newStatus, $adminId, $note = '')
 }
 
 /**
- * Admin cập nhật trạng thái thanh toán cho đơn COD (unpaid <-> paid)
+ * Admin xác nhận đã thu tiền cho đơn thanh toán COD trong Transaction
+ * Quy tắc:
+ * - Chỉ áp dụng cho đơn phương thức COD (không sửa đơn QR hoặc phương thức khác)
+ * - Không xác nhận cho đơn đã hủy
+ * - Chỉ xác nhận khi đơn đã giao thành công (delivered)
+ * - Không cho chuyển ngược từ đã thanh toán về chưa thanh toán tùy tiện
  */
 function updateCodPaymentStatus($orderId, $newPaymentStatus)
 {
-    if (!in_array($newPaymentStatus, ['unpaid', 'paid'], true)) {
-        return ['success' => false, 'message' => 'Trạng thái thanh toán không hợp lệ.'];
+    if ($newPaymentStatus !== 'paid') {
+        return ['success' => false, 'message' => 'Không được phép chuyển ngược đơn đã thanh toán về chưa thanh toán hoặc trạng thái không hợp lệ.'];
     }
 
-    $order = pdo_query_one("SELECT order_id, total_amount, status FROM orders WHERE order_id = ? LIMIT 1", (int) $orderId);
-    if (!$order) {
-        return ['success' => false, 'message' => 'Không tìm thấy đơn hàng.'];
-    }
+    $conn = pdo_get_connection();
 
-    $payment = pdo_query_one("SELECT * FROM payments WHERE order_id = ? ORDER BY payment_id DESC LIMIT 1", (int) $orderId);
+    try {
+        $conn->beginTransaction();
 
-    if ($payment && $payment['method'] !== 'cod') {
-        return ['success' => false, 'message' => 'Chỉ có thể cập nhật thanh toán thủ công cho đơn COD.'];
-    }
+        // Khóa đơn hàng để tránh tạo trùng bản ghi thanh toán khi thao tác lặp
+        $stmtOrder = $conn->prepare("SELECT order_id, total_amount, status FROM orders WHERE order_id = ? FOR UPDATE");
+        $stmtOrder->execute([(int) $orderId]);
+        $order = $stmtOrder->fetch(PDO::FETCH_ASSOC);
 
-    if ($order['status'] === 'cancelled' && $newPaymentStatus === 'paid') {
-        return ['success' => false, 'message' => 'Đơn hàng đã hủy nên không thể xác nhận thu tiền COD.'];
-    }
+        if (!$order) {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Không tìm thấy đơn hàng.'];
+        }
 
-    if ($payment) {
-        if ($newPaymentStatus === 'paid') {
+        if ($order['status'] === 'cancelled') {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Đơn hàng đã hủy nên không thể xác nhận thu tiền COD.'];
+        }
+
+        if ($order['status'] !== 'delivered') {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Chỉ được xác nhận đã thu tiền COD khi đơn hàng đã giao thành công.'];
+        }
+
+        $payment = pdo_query_one("SELECT * FROM payments WHERE order_id = ? ORDER BY payment_id DESC LIMIT 1", (int) $orderId);
+
+        if ($payment && $payment['method'] !== 'cod') {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Chỉ có thể cập nhật thanh toán thủ công cho đơn COD.'];
+        }
+
+        if ($payment && $payment['status'] === 'paid') {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Đơn hàng này đã được xác nhận thanh toán COD trước đó.'];
+        }
+
+        if ($payment) {
             pdo_execute(
                 "UPDATE payments SET status = 'paid', paid_at = NOW(), note = 'Admin xác nhận đã thu tiền COD' WHERE payment_id = ?",
                 (int) $payment['payment_id']
             );
         } else {
+            // Đơn cũ chưa có dòng thanh toán: tạo đúng 1 bản ghi COD đã thanh toán
             pdo_execute(
-                "UPDATE payments SET status = 'unpaid', paid_at = NULL, note = 'Admin đặt lại trạng thái chưa thanh toán COD' WHERE payment_id = ?",
-                (int) $payment['payment_id']
+                "INSERT INTO payments (order_id, method, amount, status, paid_at, is_simulated, note)
+                 VALUES (?, 'cod', ?, 'paid', NOW(), 0, 'Admin xác nhận đã thu tiền COD')",
+                (int) $orderId,
+                (float) $order['total_amount']
             );
         }
-    } else {
-        // Nếu đơn cũ chưa có dòng thanh toán thì tạo mới bản ghi COD
-        $paidAt = ($newPaymentStatus === 'paid') ? date('Y-m-d H:i:s') : null;
-        pdo_execute(
-            "INSERT INTO payments (order_id, method, amount, status, paid_at, is_simulated, note)
-             VALUES (?, 'cod', ?, ?, ?, 0, 'Tạo bản ghi thanh toán COD từ Admin')",
-            (int) $orderId,
-            (float) $order['total_amount'],
-            $newPaymentStatus,
-            $paidAt
-        );
-    }
 
-    return ['success' => true, 'message' => 'Cập nhật trạng thái thanh toán COD thành công!'];
+        $conn->commit();
+        return ['success' => true, 'message' => 'Xác nhận đã thu tiền COD thành công!'];
+    } catch (Throwable $e) {
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+        error_log('Lỗi cập nhật thanh toán COD: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Không thể cập nhật thanh toán COD. Vui lòng thử lại.'];
+    }
 }
 
 /**
@@ -345,7 +378,11 @@ function assignOrderToEmployee($orderId, $employeeId, $adminId, $note = '')
     try {
         $conn->beginTransaction();
 
-        $order = pdo_query_one("SELECT order_id, status FROM orders WHERE order_id = ? LIMIT 1", (int) $orderId);
+        // Khóa đơn hàng để tránh 2 yêu cầu phân công chạy đồng thời
+        $stmtOrder = $conn->prepare("SELECT order_id, status FROM orders WHERE order_id = ? FOR UPDATE");
+        $stmtOrder->execute([(int) $orderId]);
+        $order = $stmtOrder->fetch(PDO::FETCH_ASSOC);
+
         if (!$order) {
             $conn->rollBack();
             return ['success' => false, 'message' => 'Không tìm thấy đơn hàng.'];
@@ -353,20 +390,36 @@ function assignOrderToEmployee($orderId, $employeeId, $adminId, $note = '')
 
         if (in_array($order['status'], ['delivered', 'cancelled'], true)) {
             $conn->rollBack();
-            return ['success' => false, 'message' => 'Không thể phân công đơn hàng đã kết thúc.'];
+            return ['success' => false, 'message' => 'Không thể phân công đơn hàng đã giao hoặc đã hủy.'];
         }
 
         // Kiểm tra nhân viên tồn tại, đúng vai trò employee và đang hoạt động
         $employee = pdo_query_one(
-            "SELECT user_id FROM users WHERE user_id = ? AND role_id = 2 AND status IN ('1', 'hoat_dong') LIMIT 1",
+            "SELECT u.user_id
+             FROM users u
+             INNER JOIN roles r ON r.role_id = u.role_id
+             WHERE u.user_id = ?
+               AND r.role_name = 'employee'
+               AND u.status IN ('1', 'hoat_dong')
+             LIMIT 1",
             (int) $employeeId
         );
         if (!$employee) {
             $conn->rollBack();
-            return ['success' => false, 'message' => 'Nhân viên được chọn không hợp lệ hoặc đang bị khóa.'];
+            return ['success' => false, 'message' => 'Nhân viên được chọn không tồn tại, không đúng vai trò hoặc đang bị khóa.'];
         }
 
-        // Đóng phân công đang hoạt động cũ (nếu có) để thỏa mãn khóa duy nhất uq_active_order_assignment
+        // Kiểm tra nếu nhân viên này đang phụ trách đơn rồi thì không tạo thêm phân công trùng
+        $currentAssignment = pdo_query_one(
+            "SELECT assignment_id, employee_id FROM order_assignments WHERE order_id = ? AND status = 'dang_xu_ly' LIMIT 1",
+            (int) $orderId
+        );
+        if ($currentAssignment && (int) $currentAssignment['employee_id'] === (int) $employeeId) {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Nhân viên này hiện đang phụ trách đơn hàng này rồi.'];
+        }
+
+        // Đóng phân công đang hoạt động cũ (nếu có) trước khi giao nhân viên mới
         pdo_execute(
             "UPDATE order_assignments SET status = 'ket_thuc', ended_at = NOW() WHERE order_id = ? AND status = 'dang_xu_ly'",
             (int) $orderId

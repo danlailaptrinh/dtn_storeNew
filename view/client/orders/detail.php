@@ -1,8 +1,26 @@
 <?php
 
-$orderBadge   = viewOrderStatusBadge($order['status'] ?? 'pending');
-$paymentBadge = viewPaymentStatusBadge($order['payment_status'] ?? 'unpaid');
-$methodLabel  = ($order['payment_method'] ?? 'cod') === 'qr_simulation'
+$orderBadge         = viewOrderStatusBadge($order['status'] ?? 'pending');
+$paymentBadge       = viewPaymentStatusBadge($order['payment_status'] ?? 'unpaid');
+$isPendingOrder     = in_array($order['status'] ?? '', ['pending', 'cho_xac_nhan'], true);
+$isDeliveredOrder   = (($order['status'] ?? '') === 'delivered');
+$isUnpaidPayment    = in_array($order['payment_status'] ?? 'unpaid', ['unpaid', 'cho_thanh_toan'], true);
+$reviewedProductIds = $reviewedProductIds ?? [];
+$pendingReviewMap   = $pendingReviewMap ?? [];
+
+$pendingCountInOrder = 0;
+if ($isDeliveredOrder && !empty($details)) {
+    $countedPendingIds = [];
+    foreach ($details as $detailItem) {
+        $pid = (int) ($detailItem['product_id'] ?? 0);
+        if ($pid > 0 && !empty($pendingReviewMap[$pid]) && empty($reviewedProductIds[$pid]) && !isset($countedPendingIds[$pid])) {
+            $countedPendingIds[$pid] = true;
+            $pendingCountInOrder++;
+        }
+    }
+}
+
+$methodLabel        = ($order['payment_method'] ?? 'cod') === 'qr_simulation'
     ? 'Chuyển khoản QR mô phỏng'
     : 'Thanh toán khi nhận hàng (COD)';
 ?>
@@ -39,13 +57,13 @@ $methodLabel  = ($order['payment_method'] ?? 'cod') === 'qr_simulation'
             </div>
 
             <div class="d-flex flex-wrap gap-2">
-                <?php if (($order['payment_method'] ?? '') === 'qr_simulation' && ($order['payment_status'] ?? '') === 'unpaid' && ($order['status'] ?? '') !== 'cancelled'): ?>
+                <?php if (($order['payment_method'] ?? '') === 'qr_simulation' && $isUnpaidPayment && ($order['status'] ?? '') !== 'cancelled'): ?>
                     <a href="<?= viewUrl('/orders/' . (int) $order['id'] . '/qr') ?>" class="btn btn-dtd btn-sm">
                         <i class="bi bi-qr-code-scan me-1"></i>Thanh toán QR
                     </a>
                 <?php endif; ?>
 
-                <?php if (($order['status'] ?? '') === 'pending' && ($order['payment_status'] ?? 'unpaid') === 'unpaid'): ?>
+                <?php if ($isPendingOrder && $isUnpaidPayment): ?>
                     <form action="<?= viewUrl('/orders/' . (int) $order['id'] . '/cancel') ?>"
                           method="POST"
                           onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn hàng này không?');">
@@ -54,7 +72,7 @@ $methodLabel  = ($order['payment_method'] ?? 'cod') === 'qr_simulation'
                             <i class="bi bi-x-circle me-1"></i>Hủy đơn hàng
                         </button>
                     </form>
-                <?php elseif (($order['status'] ?? '') === 'pending'): ?>
+                <?php elseif ($isPendingOrder): ?>
                     <span class="badge bg-light text-muted border d-inline-flex align-items-center px-3 py-2">
                         <i class="bi bi-shield-check text-info me-1"></i>Đã xác nhận thanh toán (liên hệ cửa hàng nếu cần hủy)
                     </span>
@@ -121,6 +139,13 @@ $methodLabel  = ($order['payment_method'] ?? 'cod') === 'qr_simulation'
             </div>
         </div>
 
+        <?php if ($isDeliveredOrder && $pendingCountInOrder > 0): ?>
+            <div class="alert alert-warning border-warning shadow-sm mb-4 small" role="alert">
+                <i class="bi bi-star-fill text-warning me-2"></i>
+                Đơn hàng đã giao thành công! Bạn còn <strong><?= (int) $pendingCountInOrder ?></strong> sản phẩm trong đơn này chưa đánh giá. Hãy bấm <strong>Đánh giá ngay</strong> ở sản phẩm bên dưới để chia sẻ trải nghiệm của bạn.
+            </div>
+        <?php endif; ?>
+
         <!-- Danh sách sản phẩm snapshot tại thời điểm mua -->
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white py-3">
@@ -163,6 +188,20 @@ $methodLabel  = ($order['payment_method'] ?? 'cod') === 'qr_simulation'
                                                 <?= viewE($item['storage']) ?> •
                                                 Màu <?= viewE($item['color']) ?>
                                             </div>
+                                            <?php if ($isDeliveredOrder): ?>
+                                                <?php $itemProductId = (int) ($item['product_id'] ?? 0); ?>
+                                                <div class="mt-2">
+                                                    <?php if ($itemProductId > 0 && !empty($reviewedProductIds[$itemProductId])): ?>
+                                                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
+                                                            <i class="bi bi-check-circle-fill me-1"></i>Đã đánh giá
+                                                        </span>
+                                                    <?php elseif ($itemProductId > 0 && !empty($pendingReviewMap[$itemProductId]) && !empty($item['product_slug'])): ?>
+                                                        <a href="<?= viewUrl('/product/' . $item['product_slug']) ?>#reviews" class="btn btn-outline-danger btn-sm py-0 px-2">
+                                                            <i class="bi bi-star me-1"></i>Đánh giá ngay
+                                                        </a>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </td>

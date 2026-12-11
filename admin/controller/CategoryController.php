@@ -172,8 +172,11 @@ class CategoryController
             exit;
         }
 
-        deleteCategory($categoryId);
-        setFlash('success', 'Đã xóa danh mục thành công!');
+        if (deleteCategory($categoryId)) {
+            setFlash('success', 'Đã xóa danh mục thành công!');
+        } else {
+            setFlash('danger', 'Không thể xóa danh mục (danh mục đang có sản phẩm hoặc không tồn tại).');
+        }
         header('Location: ' . viewUrl('/admin/categories'));
         exit;
     }

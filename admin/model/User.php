@@ -80,12 +80,36 @@ function getAdminUserById($id)
 }
 
 /**
- * Kiểm tra email đã tồn tại trong bảng users hay chưa
+ * Kiểm tra email đã tồn tại trong bảng users hay chưa (không phân biệt hoa/thường)
  */
 function adminUserEmailExists($email)
 {
-    $sql = "SELECT COUNT(*) FROM users WHERE email = ?";
-    return (int) pdo_query_value($sql, $email) > 0;
+    $sql = "SELECT COUNT(*) FROM users WHERE LOWER(email) = LOWER(?)";
+    return (int) pdo_query_value($sql, trim($email)) > 0;
+}
+
+/**
+ * Đếm số tài khoản Admin đang hoạt động (có thể loại trừ 1 user_id đang bị thao tác)
+ * Dùng để đảm bảo hệ thống không bao giờ mất hết tài khoản Admin đang hoạt động
+ */
+function countActiveAdmins($excludeUserId = null)
+{
+    if ($excludeUserId !== null) {
+        $sql = "SELECT COUNT(*)
+                FROM users u
+                INNER JOIN roles r ON r.role_id = u.role_id
+                WHERE r.role_name = 'admin'
+                  AND u.status IN ('1', 'hoat_dong')
+                  AND u.user_id <> ?";
+        return (int) pdo_query_value($sql, (int) $excludeUserId);
+    }
+
+    $sql = "SELECT COUNT(*)
+            FROM users u
+            INNER JOIN roles r ON r.role_id = u.role_id
+            WHERE r.role_name = 'admin'
+              AND u.status IN ('1', 'hoat_dong')";
+    return (int) pdo_query_value($sql);
 }
 
 /**

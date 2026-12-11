@@ -1,12 +1,13 @@
 <?php
 
 
-$currentUser   = viewGetUser();
-$cartCount     = viewCartCount();
-$flash         = viewGetFlash();
-$navCategories = $navCategories ?? [];
-$keywordValue  = $keyword ?? '';
-$activeCatSlug = $activeCategory['slug'] ?? '';
+$currentUser        = viewGetUser();
+$cartCount          = viewCartCount();
+$flash              = viewGetFlash();
+$navCategories      = $navCategories ?? [];
+$keywordValue       = $keyword ?? '';
+$activeCatSlug      = $activeCategory['slug'] ?? '';
+$pendingReviewCount = !empty($pendingReviewProducts) && is_array($pendingReviewProducts) ? count($pendingReviewProducts) : 0;
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -78,7 +79,14 @@ $activeCatSlug = $activeCategory['slug'] ?? '';
                                     <li><hr class="dropdown-divider"></li>
                                 <?php endif; ?>
                                 <li><a class="dropdown-item" href="<?= viewUrl('/account') ?>"><i class="bi bi-person me-2"></i>Thông tin cá nhân</a></li>
-                                <li><a class="dropdown-item" href="<?= viewUrl('/orders') ?>"><i class="bi bi-bag-check me-2"></i>Lịch sử đơn hàng</a></li>
+                                <li>
+                                    <a class="dropdown-item d-flex justify-content-between align-items-center" href="<?= viewUrl('/orders') ?>">
+                                        <span><i class="bi bi-bag-check me-2"></i>Lịch sử đơn hàng</span>
+                                        <?php if ($pendingReviewCount > 0): ?>
+                                            <span class="badge bg-warning text-dark ms-2" title="Sản phẩm chờ đánh giá"><?= (int) $pendingReviewCount ?></span>
+                                        <?php endif; ?>
+                                    </a>
+                                </li>
                                 <li><hr class="dropdown-divider"></li>
                                 <li>
                                     <form action="<?= viewUrl('/logout') ?>" method="POST" class="d-inline">

@@ -209,6 +209,23 @@ $variantsJson = json_encode($variants, JSON_UNESCAPED_UNICODE);
                         </span>
                     </div>
                     <p class="small text-secondary mb-0"><?= nl2br(viewE($userReview['comment'])) ?></p>
+                    <?php if (!empty($userReview['reply_content'])): ?>
+                        <?php
+                        $myReplyRoleLabel = (($userReview['replied_by_role'] ?? '') === 'admin')
+                            ? 'Quản trị viên'
+                            : 'Nhân viên phụ trách';
+                        ?>
+                        <div class="mt-2 pt-2 border-top border-success border-opacity-25 small">
+                            <div class="fw-semibold text-primary">
+                                <i class="bi bi-reply-fill me-1"></i>Phản hồi từ <?= viewE($userReview['replied_by_name'] ?: APP_NAME) ?>
+                                <span class="badge bg-primary bg-opacity-10 text-primary ms-1"><?= viewE($myReplyRoleLabel) ?></span>
+                                <?php if (!empty($userReview['replied_at'])): ?>
+                                    <span class="text-muted fw-normal ms-1">• <?= viewE(date('d/m/Y H:i', strtotime($userReview['replied_at']))) ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="text-dark mt-1"><?= nl2br(viewE($userReview['reply_content'])) ?></div>
+                        </div>
+                    <?php endif; ?>
                     <?php if ((int) $userReview['status'] === 0): ?>
                         <div class="small text-muted mt-1">
                             <i class="bi bi-eye-slash me-1"></i>Đánh giá của bạn hiện đang được quản trị viên ẩn khỏi danh sách công khai.
@@ -283,6 +300,25 @@ $variantsJson = json_encode($variants, JSON_UNESCAPED_UNICODE);
                             <?php endfor; ?>
                         </div>
                         <p class="mb-0 small text-secondary"><?= nl2br(viewE($review['comment'])) ?></p>
+                        <?php if (!empty($review['reply_content'])): ?>
+                            <?php
+                            $replyRoleLabel = (($review['replied_by_role'] ?? '') === 'admin')
+                                ? 'Quản trị viên'
+                                : 'Nhân viên phụ trách';
+                            ?>
+                            <div class="mt-2 ms-3 ps-3 border-start border-3 border-danger bg-light rounded-end py-2 pe-3 small">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                    <span class="fw-semibold text-danger">
+                                        <i class="bi bi-reply-fill me-1"></i><?= viewE($review['replied_by_name'] ?: APP_NAME) ?>
+                                        <span class="badge bg-danger bg-opacity-10 text-danger ms-1"><?= viewE($replyRoleLabel) ?></span>
+                                    </span>
+                                    <?php if (!empty($review['replied_at'])): ?>
+                                        <small class="text-muted"><?= viewE(date('d/m/Y H:i', strtotime($review['replied_at']))) ?></small>
+                                    <?php endif; ?>
+                                </div>
+                                <p class="mb-0 text-dark"><?= nl2br(viewE($review['reply_content'])) ?></p>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
             </div>

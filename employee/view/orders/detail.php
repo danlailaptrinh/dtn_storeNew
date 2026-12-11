@@ -15,13 +15,18 @@ $statusLabels = [
 ];
 
 $employeeAllowedMap = [
-    'pending'   => ['confirmed', 'shipping', 'delivered'],
-    'confirmed' => ['shipping', 'delivered'],
+    'pending'   => ['confirmed'],
+    'confirmed' => ['shipping'],
     'shipping'  => ['delivered'],
     'delivered' => [],
     'cancelled' => [],
 ];
-$allowedNextStatuses = $employeeAllowedMap[$order['status']] ?? [];
+$normalizedOrderStatus = ($order['status'] === 'cho_xac_nhan') ? 'pending' : $order['status'];
+$allowedNextStatuses   = $employeeAllowedMap[$normalizedOrderStatus] ?? [];
+$isActiveAssignment    = (($order['assignment_status'] ?? '') === 'dang_xu_ly');
+$isUnpaidPayment       = in_array($order['payment_status'] ?? 'unpaid', ['unpaid', 'cho_thanh_toan'], true);
+$orderReviews          = $orderReviews ?? [];
+$currentEmployeeId     = (int) ($employeeId ?? $currentUser['user_id'] ?? $currentUser['id'] ?? 0);
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
@@ -37,6 +42,15 @@ $allowedNextStatuses = $employeeAllowedMap[$order['status']] ?? [];
     </div>
 
     <div class="d-flex flex-wrap gap-2">
+        <?php if ($isActiveAssignment): ?>
+            <span class="badge bg-success px-3 py-2">
+                Phân công: Đang phụ trách
+            </span>
+        <?php else: ?>
+            <span class="badge bg-secondary px-3 py-2">
+                Phân công: Đã kết thúc
+            </span>
+        <?php endif; ?>
         <span class="badge <?= viewE($orderBadge['class']) ?> px-3 py-2">
             Đơn hàng: <?= viewE($orderBadge['label']) ?>
         </span>
@@ -95,12 +109,23 @@ $allowedNextStatuses = $employeeAllowedMap[$order['status']] ?? [];
                                         >
                                         <div>
                                             <div class="fw-semibold"><?= viewE($item['product_name']) ?></div>
-                                            <div class="small text-muted">
-                                                <?= viewE($item['category_name']) ?> •
-                                                RAM <?= viewE($item['ram']) ?> •
-                                                <?= viewE($item['storage']) ?> •
-                                                Màu <?= viewE($item['color']) ?>
-                                            </div>
+                                            <?php
+                                            $categoryName  = trim((string) ($item['category_name'] ?? ''));
+                                            $configuration = trim((string) ($item['configuration'] ?? ''));
+                                            ?>
+                                            <?php if ($categoryName !== '' || $configuration !== ''): ?>
+                                                <div class="small text-muted">
+                                                    <?php if ($categoryName !== ''): ?>
+                                                        <?= viewE($categoryName) ?>
+                                                    <?php endif; ?>
+                                                    <?php if ($categoryName !== '' && $configuration !== ''): ?>
+                                                        •
+                                                    <?php endif; ?>
+                                                    <?php if ($configuration !== ''): ?>
+                                                        Cấu hình: <?= viewE($configuration) ?>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </td>
@@ -119,6 +144,101 @@ $allowedNextStatuses = $employeeAllowedMap[$order['status']] ?? [];
                 </table>
             </div>
         </div>
+
+        <?php if ($normalizedOrderStatus === 'delivered'): ?>
+            <!-- Đánh giá của khách hàng cho đơn hàng đã giao thành công -->
+            <div class="card border-0 shadow-sm mt-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h2 class="h6 fw-bold mb-0"><i class="bi bi-chat-left-text text-primary me-2"></i>Đánh giá khách hàng cho đơn này</h2>
+                    <span class="small text-muted"><?= count($orderReviews) ?> đánh giá</span>
+                </div>
+                <div class="card-body">
+                    <?php if (!empty($orderReviews)): ?>
+                        <div class="d-flex flex-column gap-3">
+                            <?php foreach ($orderReviews as $rev): ?>
+                                <?php
+                                $hasReply   = trim((string) ($rev['reply_content'] ?? '')) !== '';
+                                $isOwnReply = $hasReply && (int) ($rev['replied_by_id'] ?? 0) === $currentEmployeeId;
+                                ?>
+                                <div class="border rounded p-3">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                        <div class="fw-semibold small">
+                                            <?= viewE($rev['product_name']) ?> — <?= viewE($rev['customer_name']) ?>
+                                        </div>
+                                        <div class="text-warning small">
+                                            <?php for ($s = 1; $s <= 5; $s++): ?>
+                                                <i class="bi <?= $s <= (int) $rev['rating'] ? 'bi-star-fill' : 'bi-star' ?>"></i>
+                                            <?php endfor; ?>
+                                        </div>
+                                    </div>
+                                    <div class="small text-secondary mb-2"><?= nl2br(viewE($rev['comment'])) ?></div>
+
+                                    <?php if ($hasReply): ?>
+                                        <div class="border-start border-3 border-primary bg-light rounded-end p-2 mb-2 small">
+                                            <div class="fw-semibold text-primary">
+                                                Phản hồi của <?= viewE($rev['replied_by_name'] ?: 'Nhân viên') ?>
+                                                <?php if (!empty($rev['replied_at'])): ?>
+                                                    <span class="text-muted fw-normal ms-1">(<?= viewE(date('d/m/Y H:i', strtotime($rev['replied_at']))) ?>)</span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <div><?= nl2br(viewE($rev['reply_content'])) ?></div>
+                                        </div>
+                                    <?php endif; ?>
+
+                                    <?php if (!$hasReply): ?>
+                                        <form action="<?= viewUrl('/employee/reviews/reply') ?>" method="POST">
+                                            <?= viewCsrfField() ?>
+                                            <input type="hidden" name="review_id" value="<?= (int) $rev['id'] ?>">
+                                            <input type="hidden" name="redirect_order_id" value="<?= (int) $order['id'] ?>">
+                                            <textarea
+                                                name="reply_content"
+                                                rows="2"
+                                                class="form-control form-control-sm mb-2"
+                                                minlength="5"
+                                                maxlength="1000"
+                                                placeholder="Nhập câu trả lời cho khách hàng..."
+                                                required
+                                            ></textarea>
+                                            <button type="submit" class="btn btn-primary btn-sm">Gửi trả lời</button>
+                                        </form>
+                                    <?php elseif ($isOwnReply): ?>
+                                        <div class="d-flex flex-wrap gap-2 align-items-start">
+                                            <details class="flex-grow-1">
+                                                <summary class="btn btn-outline-primary btn-sm">Sửa câu trả lời</summary>
+                                                <form action="<?= viewUrl('/employee/reviews/reply') ?>" method="POST" class="mt-2">
+                                                    <?= viewCsrfField() ?>
+                                                    <input type="hidden" name="review_id" value="<?= (int) $rev['id'] ?>">
+                                                    <input type="hidden" name="redirect_order_id" value="<?= (int) $order['id'] ?>">
+                                                    <textarea
+                                                        name="reply_content"
+                                                        rows="2"
+                                                        class="form-control form-control-sm mb-2"
+                                                        minlength="5"
+                                                        maxlength="1000"
+                                                        required
+                                                    ><?= viewE($rev['reply_content']) ?></textarea>
+                                                    <button type="submit" class="btn btn-primary btn-sm">Lưu thay đổi</button>
+                                                </form>
+                                            </details>
+                                            <form action="<?= viewUrl('/employee/reviews/reply-delete') ?>" method="POST" onsubmit="return confirm('Xóa câu trả lời này?');">
+                                                <?= viewCsrfField() ?>
+                                                <input type="hidden" name="review_id" value="<?= (int) $rev['id'] ?>">
+                                                <input type="hidden" name="redirect_order_id" value="<?= (int) $order['id'] ?>">
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">Xóa phản hồi</button>
+                                            </form>
+                                        </div>
+                                    <?php else: ?>
+                                        <div class="small text-muted">Câu trả lời này thuộc người khác nên bạn không thể sửa hoặc xóa.</div>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php else: ?>
+                        <div class="small text-muted">Khách hàng chưa gửi đánh giá cho đơn hàng này.</div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endif; ?>
     </div>
 
     <!-- Cột phải: Cập nhật tiến độ xử lý & Thông tin thanh toán (chỉ xem) -->
@@ -135,7 +255,7 @@ $allowedNextStatuses = $employeeAllowedMap[$order['status']] ?? [];
                     </span>
                 </div>
 
-                <?php if (!empty($allowedNextStatuses)): ?>
+                <?php if ($isActiveAssignment && !empty($allowedNextStatuses)): ?>
                     <form action="<?= viewUrl('/employee/orders/' . (int) $order['id'] . '/status') ?>" method="POST">
                         <?= viewCsrfField() ?>
                         <div class="mb-3">
@@ -152,9 +272,13 @@ $allowedNextStatuses = $employeeAllowedMap[$order['status']] ?? [];
                             Cập nhật trạng thái đơn
                         </button>
                     </form>
+                <?php elseif (!$isActiveAssignment): ?>
+                    <div class="alert alert-light border small mb-0">
+                        Lượt phân công xử lý đơn hàng này đã kết thúc (trạng thái đơn: <strong><?= viewE($orderBadge['label']) ?></strong>), bạn chỉ có thể xem thông tin lịch sử.
+                    </div>
                 <?php else: ?>
                     <div class="alert alert-light border small mb-0">
-                        Đơn hàng đang ở trạng thái <strong><?= viewE($orderBadge['label']) ?></strong> nên không cần cập nhật thêm.
+                        Đơn hàng đang ở trạng thái <strong><?= viewE($orderBadge['label']) ?></strong> nên không thể cập nhật thêm.
                     </div>
                 <?php endif; ?>
             </div>
@@ -175,7 +299,7 @@ $allowedNextStatuses = $employeeAllowedMap[$order['status']] ?? [];
                 <?php if (!empty($order['transfer_content'])): ?>
                     <div class="mb-2"><strong>Nội dung CK:</strong> <span class="font-monospace"><?= viewE($order['transfer_content']) ?></span></div>
                 <?php endif; ?>
-                <?php if ($order['payment_method'] === 'cod' && $order['payment_status'] === 'unpaid'): ?>
+                <?php if ($order['payment_method'] === 'cod' && $isUnpaidPayment && $normalizedOrderStatus !== 'cancelled'): ?>
                     <div class="alert alert-warning mb-0 mt-2">
                         <i class="bi bi-cash-coin me-1"></i>
                         Đơn COD chưa thu tiền: cần thu <strong><?= viewPrice($order['total_amount']) ?></strong> khi giao hàng (Admin sẽ xác nhận thanh toán COD).

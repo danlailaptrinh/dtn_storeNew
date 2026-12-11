@@ -60,10 +60,28 @@ function variantCombinationExists($productId, $ram, $storage, $color, $excludeVa
 }
 
 /**
+ * Kiểm tra mã SKU đã tồn tại trong bảng product_variants chưa
+ * Nếu truyền $excludeVariantId (khi sửa) sẽ bỏ qua chính biến thể đó
+ */
+function variantSkuExists($sku, $excludeVariantId = null)
+{
+    if ($excludeVariantId !== null) {
+        $sql = "SELECT COUNT(*) FROM product_variants WHERE sku = ? AND variant_id <> ?";
+        return (int) pdo_query_value($sql, trim($sku), (int) $excludeVariantId) > 0;
+    }
+
+    $sql = "SELECT COUNT(*) FROM product_variants WHERE sku = ?";
+    return (int) pdo_query_value($sql, trim($sku)) > 0;
+}
+
+/**
  * Thêm mới 1 biến thể cho sản phẩm
  */
 function createAdminVariant($productId, $data)
 {
+    $stock = max(0, (int) $data['stock_quantity']);
+    $price = max(0, (float) $data['sale_price']);
+
     $sql = "INSERT INTO product_variants
                 (product_id, sku, ram, storage, color, sale_price, stock_quantity, is_on_sale)
             VALUES
@@ -76,38 +94,66 @@ function createAdminVariant($productId, $data)
         (int) $data['ram'],
         (int) $data['storage'],
         $data['color'],
-        $data['sale_price'],
-        (int) $data['stock_quantity'],
+        $price,
+        $stock,
         (int) $data['is_on_sale']
     );
 }
 
 /**
- * Cập nhật thông tin biến thể (cấu hình, SKU, giá bán, tồn kho, trạng thái)
+ * Cập nhật thông tin biến thể (cấu hình, SKU, giá bán, tồn kho, trạng thái) trong Transaction
+ * Khóa bản ghi biến thể để tránh ghi đè tồn kho sai khi có đơn hàng đang đặt đồng thời
  */
 function updateAdminVariant($variantId, $data)
 {
-    $sql = "UPDATE product_variants
-            SET sku = ?,
-                ram = ?,
-                storage = ?,
-                color = ?,
-                sale_price = ?,
-                stock_quantity = ?,
-                is_on_sale = ?
-            WHERE variant_id = ?";
+    $stock = (int) $data['stock_quantity'];
+    $price = (float) $data['sale_price'];
+    if ($stock < 0 || $price <= 0) {
+        throw new InvalidArgumentException('Giá bán phải lớn hơn 0 và tồn kho không được âm.');
+    }
 
-    return pdo_execute(
-        $sql,
-        $data['sku'],
-        (int) $data['ram'],
-        (int) $data['storage'],
-        $data['color'],
-        $data['sale_price'],
-        (int) $data['stock_quantity'],
-        (int) $data['is_on_sale'],
-        (int) $variantId
-    );
+    $conn = pdo_get_connection();
+
+    try {
+        $conn->beginTransaction();
+
+        $stmt = $conn->prepare("SELECT variant_id FROM product_variants WHERE variant_id = ? FOR UPDATE");
+        $stmt->execute([(int) $variantId]);
+        if (!$stmt->fetchColumn()) {
+            $conn->rollBack();
+            return false;
+        }
+
+        $sql = "UPDATE product_variants
+                SET sku = ?,
+                    ram = ?,
+                    storage = ?,
+                    color = ?,
+                    sale_price = ?,
+                    stock_quantity = ?,
+                    is_on_sale = ?
+                WHERE variant_id = ?";
+
+        $ok = pdo_execute(
+            $sql,
+            $data['sku'],
+            (int) $data['ram'],
+            (int) $data['storage'],
+            $data['color'],
+            $price,
+            $stock,
+            (int) $data['is_on_sale'],
+            (int) $variantId
+        );
+
+        $conn->commit();
+        return $ok;
+    } catch (Throwable $e) {
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+        throw $e;
+    }
 }
 
 /**

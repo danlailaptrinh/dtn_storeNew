@@ -103,10 +103,10 @@ function getFeaturedProducts($limit = 8)
                 AVG(CASE WHEN r.status IN ('1', 'da_duyet') THEN r.rating ELSE NULL END) AS avg_rating,
                 COUNT(DISTINCT CASE WHEN r.status IN ('1', 'da_duyet') THEN r.review_id ELSE NULL END) AS review_count
             FROM products p
-            LEFT JOIN categories c ON p.category_id = c.category_id
+            INNER JOIN categories c ON p.category_id = c.category_id
             LEFT JOIN product_variants v ON p.product_id = v.product_id
             LEFT JOIN reviews r ON p.product_id = r.product_id
-            WHERE p.status = 'dang_ban' AND p.is_featured = 1
+            WHERE p.status = 'dang_ban' AND c.is_visible = 1 AND p.is_featured = 1
             GROUP BY p.product_id, c.category_name
             ORDER BY p.product_id DESC
             LIMIT $limit";
@@ -137,10 +137,11 @@ function getPromoProducts($limit = 8)
                 AVG(CASE WHEN r.status IN ('1', 'da_duyet') THEN r.rating ELSE NULL END) AS avg_rating,
                 COUNT(DISTINCT CASE WHEN r.status IN ('1', 'da_duyet') THEN r.review_id ELSE NULL END) AS review_count
             FROM products p
-            LEFT JOIN categories c ON p.category_id = c.category_id
+            INNER JOIN categories c ON p.category_id = c.category_id
             LEFT JOIN product_variants v ON p.product_id = v.product_id
             LEFT JOIN reviews r ON p.product_id = r.product_id
             WHERE p.status = 'dang_ban'
+              AND c.is_visible = 1
               AND (
                   (p.old_price IS NOT NULL AND p.list_price IS NOT NULL AND p.old_price > p.list_price)
                   OR (p.promotion_label IS NOT NULL AND p.promotion_label <> '')
@@ -183,10 +184,10 @@ function getNewestProducts($limit = 8)
                 AVG(CASE WHEN r.status IN ('1', 'da_duyet') THEN r.rating ELSE NULL END) AS avg_rating,
                 COUNT(DISTINCT CASE WHEN r.status IN ('1', 'da_duyet') THEN r.review_id ELSE NULL END) AS review_count
             FROM products p
-            LEFT JOIN categories c ON p.category_id = c.category_id
+            INNER JOIN categories c ON p.category_id = c.category_id
             LEFT JOIN product_variants v ON p.product_id = v.product_id
             LEFT JOIN reviews r ON p.product_id = r.product_id
-            WHERE p.status = 'dang_ban'
+            WHERE p.status = 'dang_ban' AND c.is_visible = 1
             GROUP BY p.product_id, c.category_name
             ORDER BY p.product_id DESC
             LIMIT $limit";
@@ -216,13 +217,18 @@ function getBestSellingProducts($limit = 8)
                 MIN(CASE WHEN v.discount_price IS NOT NULL AND v.discount_price > 0 THEN v.discount_price ELSE NULL END) AS min_discount_price,
                 AVG(CASE WHEN r.status IN ('1', 'da_duyet') THEN r.rating ELSE NULL END) AS avg_rating,
                 COUNT(DISTINCT CASE WHEN r.status IN ('1', 'da_duyet') THEN r.review_id ELSE NULL END) AS review_count,
-                COALESCE(SUM(od.quantity), 0) AS sold_qty
+                COALESCE((
+                    SELECT SUM(od.quantity)
+                    FROM order_details od
+                    INNER JOIN product_variants pv2 ON pv2.variant_id = od.variant_id
+                    INNER JOIN orders o2 ON o2.order_id = od.order_id
+                    WHERE pv2.product_id = p.product_id AND o2.status <> 'cancelled'
+                ), 0) AS sold_qty
             FROM products p
-            LEFT JOIN categories c ON p.category_id = c.category_id
+            INNER JOIN categories c ON p.category_id = c.category_id
             LEFT JOIN product_variants v ON p.product_id = v.product_id
-            LEFT JOIN order_details od ON v.variant_id = od.variant_id
             LEFT JOIN reviews r ON p.product_id = r.product_id
-            WHERE p.status = 'dang_ban'
+            WHERE p.status = 'dang_ban' AND c.is_visible = 1
             GROUP BY p.product_id, c.category_name
             ORDER BY sold_qty DESC, p.product_id DESC
             LIMIT $limit";
@@ -238,7 +244,7 @@ function searchProducts($keyword = '', $categoryId = 0, $priceRange = '', $sort 
     $limit  = max(1, (int) $limit);
     $offset = max(0, (int) $offset);
 
-    $where  = "WHERE p.status = 'dang_ban'";
+    $where  = "WHERE p.status = 'dang_ban' AND c.is_visible = 1";
     $params = [];
 
     // Lọc theo từ khóa tên sản phẩm hoặc thương hiệu
@@ -297,7 +303,7 @@ function searchProducts($keyword = '', $categoryId = 0, $priceRange = '', $sort 
                 AVG(CASE WHEN r.status IN ('1', 'da_duyet') THEN r.rating ELSE NULL END) AS avg_rating,
                 COUNT(DISTINCT CASE WHEN r.status IN ('1', 'da_duyet') THEN r.review_id ELSE NULL END) AS review_count
             FROM products p
-            LEFT JOIN categories c ON p.category_id = c.category_id
+            INNER JOIN categories c ON p.category_id = c.category_id
             LEFT JOIN product_variants v ON p.product_id = v.product_id
             LEFT JOIN reviews r ON p.product_id = r.product_id
             $where
@@ -314,7 +320,7 @@ function searchProducts($keyword = '', $categoryId = 0, $priceRange = '', $sort 
  */
 function countSearchProducts($keyword = '', $categoryId = 0, $priceRange = '')
 {
-    $where  = "WHERE p.status = 'dang_ban'";
+    $where  = "WHERE p.status = 'dang_ban' AND c.is_visible = 1";
     $params = [];
 
     if ($keyword !== '') {
@@ -349,6 +355,7 @@ function countSearchProducts($keyword = '', $categoryId = 0, $priceRange = '')
                         0
                     ) AS effective_price
                 FROM products p
+                INNER JOIN categories c ON p.category_id = c.category_id
                 LEFT JOIN product_variants v ON p.product_id = v.product_id
                 $where
                 GROUP BY p.product_id
@@ -381,9 +388,10 @@ function getProductDetail($slugOrId)
                 AVG(CASE WHEN r.status IN ('1', 'da_duyet') THEN r.rating ELSE NULL END) AS avg_rating,
                 COUNT(DISTINCT CASE WHEN r.status IN ('1', 'da_duyet') THEN r.review_id ELSE NULL END) AS review_count
             FROM products p
-            LEFT JOIN categories c ON p.category_id = c.category_id
+            INNER JOIN categories c ON p.category_id = c.category_id
             LEFT JOIN reviews r ON p.product_id = r.product_id
             WHERE p.status = 'dang_ban'
+              AND c.is_visible = 1
               AND (p.slug = ? OR p.product_id = ?)
             GROUP BY p.product_id, c.category_name, c.slug
             LIMIT 1";
@@ -423,10 +431,11 @@ function getRelatedProducts($categoryId, $excludeProductId, $limit = 4)
                 AVG(CASE WHEN r.status IN ('1', 'da_duyet') THEN r.rating ELSE NULL END) AS avg_rating,
                 COUNT(DISTINCT CASE WHEN r.status IN ('1', 'da_duyet') THEN r.review_id ELSE NULL END) AS review_count
             FROM products p
-            LEFT JOIN categories c ON p.category_id = c.category_id
+            INNER JOIN categories c ON p.category_id = c.category_id
             LEFT JOIN product_variants v ON p.product_id = v.product_id
             LEFT JOIN reviews r ON p.product_id = r.product_id
             WHERE p.status = 'dang_ban'
+              AND c.is_visible = 1
               AND p.category_id = ?
               AND p.product_id <> ?
             GROUP BY p.product_id, c.category_name

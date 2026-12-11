@@ -32,6 +32,9 @@ $activeMenu = $activeMenu ?? 'dashboard';
             <a class="nav-link <?= $activeMenu === 'orders' ? 'active' : '' ?>" href="<?= viewUrl('/employee/orders') ?>">
                 <i class="bi bi-clipboard-check me-2"></i>Đơn hàng được giao
             </a>
+            <a class="nav-link <?= $activeMenu === 'reviews' ? 'active' : '' ?>" href="<?= viewUrl('/employee/reviews') ?>">
+                <i class="bi bi-chat-left-text me-2"></i>Đánh giá khách hàng
+            </a>
         </nav>
 
         <div class="border-top border-secondary pt-3 mt-3">

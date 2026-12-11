@@ -154,6 +154,18 @@ switch ($route) {
         $controller->delete();
         break;
 
+    case '/admin/reviews/reply-update':
+        include_once __DIR__ . '/controller/ReviewController.php';
+        $controller = new ReviewController();
+        $controller->updateReply();
+        break;
+
+    case '/admin/reviews/reply-delete':
+        include_once __DIR__ . '/controller/ReviewController.php';
+        $controller = new ReviewController();
+        $controller->deleteReply();
+        break;
+
     // --- CÁC ĐƯỜNG DẪN CÓ THAM SỐ ID ĐỘNG ---
     default:
         $parts   = explode('/', trim($route, '/'));

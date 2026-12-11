@@ -7,8 +7,9 @@ require_once __DIR__ . '/../../config/pdo.php';
 
 /**
  * Xây dựng điều kiện lọc đơn hàng thuộc quyền xử lý của nhân viên
+ * Hỗ trợ lọc theo trạng thái phân công (dang_xu_ly / ket_thuc) và đồng bộ trạng thái pending / cho_xac_nhan
  */
-function buildEmployeeOrderWhere($employeeId, $keyword, $status)
+function buildEmployeeOrderWhere($employeeId, $keyword, $status, $assignmentStatus = '')
 {
     $where  = "WHERE oa.employee_id = ?";
     $params = [(int) $employeeId];
@@ -21,9 +22,16 @@ function buildEmployeeOrderWhere($employeeId, $keyword, $status)
         $params[] = $like;
     }
 
-    if ($status !== '') {
+    if ($status === 'pending' || $status === 'cho_xac_nhan') {
+        $where .= " AND o.status IN ('pending', 'cho_xac_nhan')";
+    } elseif ($status !== '') {
         $where   .= " AND o.status = ?";
         $params[] = $status;
+    }
+
+    if ($assignmentStatus === 'dang_xu_ly' || $assignmentStatus === 'ket_thuc') {
+        $where   .= " AND oa.status = ?";
+        $params[] = $assignmentStatus;
     }
 
     return [$where, $params];
@@ -31,13 +39,14 @@ function buildEmployeeOrderWhere($employeeId, $keyword, $status)
 
 /**
  * Lấy danh sách đơn hàng được phân công cho nhân viên (có lọc và phân trang)
+ * Ưu tiên hiển thị các đơn đang phụ trách (dang_xu_ly) trước đơn đã kết thúc phân công (ket_thuc)
  */
-function getEmployeeOrders($employeeId, $keyword = '', $status = '', $limit = 10, $offset = 0)
+function getEmployeeOrders($employeeId, $keyword = '', $status = '', $limit = 10, $offset = 0, $assignmentStatus = '')
 {
     $limit  = max(1, (int) $limit);
     $offset = max(0, (int) $offset);
 
-    [$where, $params] = buildEmployeeOrderWhere($employeeId, $keyword, $status);
+    [$where, $params] = buildEmployeeOrderWhere($employeeId, $keyword, $status, $assignmentStatus);
 
     $sql = "SELECT
                 o.order_id AS id,
@@ -47,6 +56,8 @@ function getEmployeeOrders($employeeId, $keyword = '', $status = '', $limit = 10
                 o.total_amount,
                 o.status,
                 oa.assigned_at,
+                oa.ended_at,
+                oa.status AS assignment_status,
                 COALESCE(p.method, 'cod') AS payment_method,
                 COALESCE(p.status, 'unpaid') AS payment_status
             FROM orders o
@@ -61,7 +72,7 @@ function getEmployeeOrders($employeeId, $keyword = '', $status = '', $limit = 10
                 WHERE p2.order_id = o.order_id
             )
             $where
-            ORDER BY oa.assigned_at DESC, o.order_id DESC
+            ORDER BY CASE WHEN oa.status = 'dang_xu_ly' THEN 0 ELSE 1 END ASC, oa.assigned_at DESC, o.order_id DESC
             LIMIT $limit OFFSET $offset";
 
     return pdo_query($sql, $params);
@@ -70,9 +81,9 @@ function getEmployeeOrders($employeeId, $keyword = '', $status = '', $limit = 10
 /**
  * Đếm tổng số đơn hàng được phân công cho nhân viên theo bộ lọc
  */
-function countEmployeeOrders($employeeId, $keyword = '', $status = '')
+function countEmployeeOrders($employeeId, $keyword = '', $status = '', $assignmentStatus = '')
 {
-    [$where, $params] = buildEmployeeOrderWhere($employeeId, $keyword, $status);
+    [$where, $params] = buildEmployeeOrderWhere($employeeId, $keyword, $status, $assignmentStatus);
 
     $sql = "SELECT COUNT(o.order_id)
             FROM orders o
@@ -103,6 +114,7 @@ function getEmployeeOrderDetail($orderId, $employeeId)
                     o.ordered_at AS created_at,
                     o.note,
                     oa.assigned_at,
+                    oa.ended_at,
                     oa.note AS assignment_note,
                     oa.status AS assignment_status,
                     u_admin.full_name AS assigned_by_name,
@@ -129,7 +141,7 @@ function getEmployeeOrderDetail($orderId, $employeeId)
         return null;
     }
 
-    // Danh sách sản phẩm cần giao trong đơn
+    // Danh sách sản phẩm cần giao trong đơn (lấy cấu hình đã lưu lúc đặt hàng từ order_details)
     $sqlDetails = "SELECT
                        od.order_detail_id AS id,
                        od.variant_id,
@@ -139,12 +151,8 @@ function getEmployeeOrderDetail($orderId, $employeeId)
                        od.unit_price,
                        od.quantity,
                        od.line_total AS subtotal,
-                       od.product_image,
-                       CONCAT(pv.ram, 'GB') AS ram,
-                       CONCAT(pv.storage, 'GB') AS storage,
-                       pv.color
+                       od.product_image
                    FROM order_details od
-                   LEFT JOIN product_variants pv ON pv.variant_id = od.variant_id
                    WHERE od.order_id = ?
                    ORDER BY od.order_detail_id ASC";
     $details = pdo_query($sqlDetails, (int) $orderId);
@@ -157,16 +165,17 @@ function getEmployeeOrderDetail($orderId, $employeeId)
 
 /**
  * Nhân viên cập nhật tiến độ xử lý đơn hàng được phân công
- * Quy tắc:
- * - Chỉ cập nhật được đơn đang phân công (status = 'dang_xu_ly') cho chính mình
- * - Chỉ được chuyển tiến độ đi tiếp: pending -> confirmed/shipping/delivered, confirmed -> shipping/delivered, shipping -> delivered
- * - Không được phép hủy đơn (cancelled)
+ * Quy tắc tuần tự (không cho bỏ qua bước và không được phép hủy đơn):
+ * - pending   -> confirmed
+ * - confirmed -> shipping
+ * - shipping  -> delivered
+ * - delivered / cancelled -> không được thay đổi
  */
 function updateOrderStatusByEmployee($orderId, $employeeId, $newStatus, $note = '')
 {
     $allowedNextMap = [
-        'pending'   => ['confirmed', 'shipping', 'delivered'],
-        'confirmed' => ['shipping', 'delivered'],
+        'pending'   => ['confirmed'],
+        'confirmed' => ['shipping'],
         'shipping'  => ['delivered'],
         'delivered' => [],
         'cancelled' => [],
@@ -196,12 +205,13 @@ function updateOrderStatusByEmployee($orderId, $employeeId, $newStatus, $note = 
             return ['success' => false, 'message' => 'Bạn không có quyền cập nhật đơn hàng này.'];
         }
 
-        $oldStatus = $row['status'];
-        $allowed   = $allowedNextMap[$oldStatus] ?? [];
+        $oldStatus        = (string) $row['status'];
+        $normalizedStatus = ($oldStatus === 'cho_xac_nhan') ? 'pending' : $oldStatus;
+        $allowed          = $allowedNextMap[$normalizedStatus] ?? [];
 
         if (!in_array($newStatus, $allowed, true)) {
             $conn->rollBack();
-            return ['success' => false, 'message' => 'Trạng thái chuyển đổi không hợp lệ đối với nhân viên.'];
+            return ['success' => false, 'message' => 'Trạng thái chuyển đổi không hợp lệ đối với nhân viên (phải đi đúng từng bước).'];
         }
 
         // Cập nhật trạng thái mới cho đơn hàng

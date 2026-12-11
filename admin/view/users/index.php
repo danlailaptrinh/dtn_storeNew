@@ -1,5 +1,5 @@
 <?php
-
+$currentUserId = (int) ($currentUserId ?? $currentUser['user_id'] ?? $currentUser['id'] ?? 0);
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
@@ -83,7 +83,7 @@
                                     <i class="bi bi-eye me-1"></i>Chi tiết & Quyền
                                 </a>
 
-                                <?php if ((int) $u['id'] !== (int) ($currentUser['id'] ?? 0)): ?>
+                                <?php if ((int) $u['id'] !== $currentUserId): ?>
                                     <form action="<?= viewUrl('/admin/users/toggle-status') ?>" method="POST" class="d-inline">
                                         <?= viewCsrfField() ?>
                                         <input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>">

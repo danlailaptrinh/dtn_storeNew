@@ -63,7 +63,8 @@ $chartValues = array_map(fn($r) => (float) $r['daily_revenue'], $revenueChart);
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body p-4">
-                <h2 class="h6 fw-bold mb-3">Biểu đồ doanh thu theo ngày</h2>
+                <h2 class="h6 fw-bold mb-1">Biểu đồ doanh thu thực thu theo ngày</h2>
+                <p class="small text-muted mb-3">Tính theo ngày xác nhận thanh toán (đơn đã giao thành công)</p>
                 <canvas id="revenueChart" data-labels="<?= viewE(json_encode($chartLabels)) ?>" data-values="<?= viewE(json_encode($chartValues)) ?>" height="220"></canvas>
             </div>
         </div>

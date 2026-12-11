@@ -32,7 +32,26 @@ switch ($route) {
         $controller->index();
         break;
 
-    // 3. Các đường dẫn đơn hàng có ID động
+    // 3. Danh sách & trả lời đánh giá khách hàng thuộc đơn nhân viên phụ trách
+    case '/employee/reviews':
+        include_once __DIR__ . '/controller/ReviewController.php';
+        $controller = new ReviewController();
+        $controller->index();
+        break;
+
+    case '/employee/reviews/reply':
+        include_once __DIR__ . '/controller/ReviewController.php';
+        $controller = new ReviewController();
+        $controller->reply();
+        break;
+
+    case '/employee/reviews/reply-delete':
+        include_once __DIR__ . '/controller/ReviewController.php';
+        $controller = new ReviewController();
+        $controller->deleteReply();
+        break;
+
+    // 4. Các đường dẫn đơn hàng có ID động
     default:
         $parts   = explode('/', trim($route, '/'));
         $handled = false;

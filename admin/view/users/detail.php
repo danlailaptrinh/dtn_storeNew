@@ -1,5 +1,5 @@
 <?php
-
+$currentUserId = (int) ($currentUserId ?? $currentUser['user_id'] ?? $currentUser['id'] ?? 0);
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -54,7 +54,7 @@
         <div class="card border-0 shadow-sm">
             <div class="card-body p-4">
                 <h2 class="h6 fw-bold mb-3">Cập nhật phân quyền</h2>
-                <?php if ((int) $targetUser['id'] !== (int) ($currentUser['id'] ?? 0)): ?>
+                <?php if ((int) $targetUser['id'] !== $currentUserId): ?>
                     <form action="<?= viewUrl('/admin/users/update-role') ?>" method="POST">
                         <?= viewCsrfField() ?>
                         <input type="hidden" name="user_id" value="<?= (int) $targetUser['id'] ?>">

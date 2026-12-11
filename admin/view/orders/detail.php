@@ -15,14 +15,15 @@ $statusLabels = [
 ];
 
 $allowedNextMap = [
-    'pending'   => ['confirmed', 'shipping', 'delivered', 'cancelled'],
-    'confirmed' => ['shipping', 'delivered', 'cancelled'],
-    'shipping'  => ['delivered', 'cancelled'],
+    'pending'   => ['confirmed', 'cancelled'],
+    'confirmed' => ['shipping', 'cancelled'],
+    'shipping'  => ['delivered'],
     'delivered' => [],
     'cancelled' => [],
 ];
-$allowedNextStatuses = $allowedNextMap[$order['status']] ?? [];
-$canAssign           = !in_array($order['status'], ['delivered', 'cancelled'], true);
+$normalizedOrderStatus = ($order['status'] === 'cho_xac_nhan') ? 'pending' : $order['status'];
+$allowedNextStatuses   = $allowedNextMap[$normalizedOrderStatus] ?? [];
+$canAssign             = !in_array($normalizedOrderStatus, ['delivered', 'cancelled'], true);
 ?>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
@@ -110,12 +111,23 @@ $canAssign           = !in_array($order['status'], ['delivered', 'cancelled'], t
                                         >
                                         <div>
                                             <div class="fw-semibold"><?= viewE($item['product_name']) ?></div>
-                                            <div class="small text-muted">
-                                                <?= viewE($item['category_name']) ?> •
-                                                RAM <?= viewE($item['ram']) ?> •
-                                                <?= viewE($item['storage']) ?> •
-                                                Màu <?= viewE($item['color']) ?>
-                                            </div>
+                                            <?php
+                                            $categoryName  = trim((string) ($item['category_name'] ?? ''));
+                                            $configuration = trim((string) ($item['configuration'] ?? ''));
+                                            ?>
+                                            <?php if ($categoryName !== '' || $configuration !== ''): ?>
+                                                <div class="small text-muted">
+                                                    <?php if ($categoryName !== ''): ?>
+                                                        <?= viewE($categoryName) ?>
+                                                    <?php endif; ?>
+                                                    <?php if ($categoryName !== '' && $configuration !== ''): ?>
+                                                        •
+                                                    <?php endif; ?>
+                                                    <?php if ($configuration !== ''): ?>
+                                                        Cấu hình: <?= viewE($configuration) ?>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </td>
@@ -257,22 +269,25 @@ $canAssign           = !in_array($order['status'], ['delivered', 'cancelled'], t
                 <?php endif; ?>
 
                 <?php if ($order['payment_method'] === 'cod'): ?>
-                    <?php if ($order['status'] === 'cancelled' && $order['payment_status'] === 'unpaid'): ?>
+                    <?php if ($order['status'] === 'cancelled'): ?>
                         <div class="alert alert-light border small mb-0">
                             Đơn hàng đã hủy nên không thể xác nhận thu tiền COD.
+                        </div>
+                    <?php elseif ($order['payment_status'] === 'paid'): ?>
+                        <div class="alert alert-success small mb-0">
+                            <i class="bi bi-check-circle me-1"></i>
+                            Đơn COD này đã được xác nhận thu tiền thành công.
+                        </div>
+                    <?php elseif ($order['status'] !== 'delivered'): ?>
+                        <div class="alert alert-light border small mb-0">
+                            Chỉ được xác nhận đã thu tiền COD sau khi đơn hàng chuyển sang trạng thái <strong>Đã giao hàng</strong>.
                         </div>
                     <?php else: ?>
                         <form action="<?= viewUrl('/admin/orders/' . (int) $order['id'] . '/payment') ?>" method="POST">
                             <?= viewCsrfField() ?>
-                            <div class="mb-3">
-                                <label class="form-label small fw-semibold">Cập nhật thanh toán COD</label>
-                                <select name="payment_status" class="form-select">
-                                    <option value="unpaid" <?= $order['payment_status'] === 'unpaid' ? 'selected' : '' ?>>Chưa thanh toán</option>
-                                    <option value="paid"   <?= $order['payment_status'] === 'paid'   ? 'selected' : '' ?>>Đã thanh toán (COD)</option>
-                                </select>
-                            </div>
-                            <button type="submit" class="btn btn-dark w-100 btn-sm">
-                                Cập nhật thanh toán COD
+                            <input type="hidden" name="payment_status" value="paid">
+                            <button type="submit" class="btn btn-dark w-100 btn-sm" onclick="return confirm('Xác nhận đã thu đủ tiền COD cho đơn hàng này?');">
+                                Xác nhận đã thu tiền COD
                             </button>
                         </form>
                     <?php endif; ?>

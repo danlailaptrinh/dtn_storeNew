@@ -57,7 +57,8 @@ function createOrderWithItems($userId, $receiverName, $receiverPhone, $shippingA
                     p.brand,
                     p.image_list,
                     p.status AS product_status,
-                    c.category_name
+                    c.category_name,
+                    c.is_visible AS category_visible
                 FROM product_variants pv
                 INNER JOIN products p ON pv.product_id = p.product_id
                 LEFT JOIN categories c ON p.category_id = c.category_id
@@ -67,7 +68,7 @@ function createOrderWithItems($userId, $receiverName, $receiverPhone, $shippingA
             $stmtLock->execute([$variantId]);
             $variant = $stmtLock->fetch(PDO::FETCH_ASSOC);
 
-            if (!$variant || $variant['product_status'] !== 'dang_ban' || (int) $variant['is_on_sale'] !== 1) {
+            if (!$variant || $variant['product_status'] !== 'dang_ban' || (int) $variant['is_on_sale'] !== 1 || (int) ($variant['category_visible'] ?? 0) !== 1) {
                 $conn->rollBack();
                 return ['success' => false, 'message' => 'Có sản phẩm trong giỏ hàng đã ngừng bán hoặc không tồn tại.'];
             }
@@ -315,39 +316,90 @@ function getOrderItems($orderId)
 }
 
 /**
- * Xác nhận thanh toán QR mô phỏng cho đơn hàng của khách hàng
- * Không tự ý thay đổi trạng thái xử lý đơn hàng
+ * Xác nhận thanh toán QR mô phỏng cho đơn hàng của khách hàng trong Transaction
+ * - Khóa đơn hàng và bản ghi thanh toán mới nhất bằng SELECT ... FOR UPDATE để tránh xác nhận 2 lần cùng lúc
+ * - Không xác nhận cho đơn đã hủy hoặc không phải phương thức qr_simulation
+ * - Hỗ trợ cả trạng thái thanh toán 'unpaid' và 'cho_thanh_toan'
+ * - Kiểm tra rowCount() sau UPDATE, không trả về thành công nếu không có bản ghi nào được cập nhật
+ * - Không tự ý thay đổi trạng thái xử lý đơn hàng
  */
 function confirmQrPayment($orderId, $userId)
 {
-    $order = getOrderDetailForCustomer($orderId, $userId);
-    if (!$order) {
-        return ['success' => false, 'message' => 'Không tìm thấy đơn hàng.'];
+    $conn = pdo_get_connection();
+
+    try {
+        $conn->beginTransaction();
+
+        // Bước 1: Khóa đơn hàng của đúng khách hàng để tránh hủy đơn và thanh toán xảy ra cùng lúc
+        $stmtOrder = $conn->prepare("
+            SELECT order_id, status
+            FROM orders
+            WHERE order_id = ? AND user_id = ?
+            FOR UPDATE
+        ");
+        $stmtOrder->execute([(int) $orderId, (int) $userId]);
+        $order = $stmtOrder->fetch(PDO::FETCH_ASSOC);
+
+        if (!$order) {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Không tìm thấy đơn hàng.'];
+        }
+
+        if ($order['status'] === 'cancelled') {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Đơn hàng đã bị hủy nên không thể thanh toán.'];
+        }
+
+        // Bước 2: Khóa bản ghi thanh toán mới nhất của đơn hàng
+        $stmtPayment = $conn->prepare("
+            SELECT payment_id, method, status
+            FROM payments
+            WHERE order_id = ?
+            ORDER BY payment_id DESC
+            LIMIT 1
+            FOR UPDATE
+        ");
+        $stmtPayment->execute([(int) $orderId]);
+        $payment = $stmtPayment->fetch(PDO::FETCH_ASSOC);
+
+        if (!$payment || $payment['method'] !== 'qr_simulation') {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Đơn hàng này không sử dụng phương thức thanh toán QR.'];
+        }
+
+        if (!in_array((string) $payment['status'], ['unpaid', 'cho_thanh_toan'], true)) {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Đơn hàng này đã được xác nhận thanh toán trước đó.'];
+        }
+
+        // Bước 3: Cập nhật đúng bản ghi thanh toán đang chờ và kiểm tra số dòng cập nhật thực tế
+        $txCode     = 'SIM-' . date('YmdHis') . '-' . (int) $orderId . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+        $stmtUpdate = $conn->prepare("
+            UPDATE payments
+            SET status = 'simulated_confirmed',
+                transaction_code = ?,
+                paid_at = NOW(),
+                note = 'Khách hàng xác nhận đã chuyển khoản QR mô phỏng'
+            WHERE payment_id = ?
+              AND method = 'qr_simulation'
+              AND status IN ('unpaid', 'cho_thanh_toan')
+        ");
+        $stmtUpdate->execute([$txCode, (int) $payment['payment_id']]);
+
+        if ($stmtUpdate->rowCount() !== 1) {
+            $conn->rollBack();
+            return ['success' => false, 'message' => 'Không thể xác nhận thanh toán cho đơn hàng này.'];
+        }
+
+        $conn->commit();
+        return ['success' => true, 'message' => 'Đã ghi nhận xác nhận thanh toán QR mô phỏng!'];
+    } catch (Throwable $e) {
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+        error_log('Lỗi xác nhận thanh toán QR: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Không thể xác nhận thanh toán lúc này. Vui lòng thử lại.'];
     }
-
-    if ($order['status'] === 'cancelled') {
-        return ['success' => false, 'message' => 'Đơn hàng đã bị hủy nên không thể thanh toán.'];
-    }
-
-    if ($order['payment_method'] !== 'qr_simulation') {
-        return ['success' => false, 'message' => 'Đơn hàng này không sử dụng phương thức thanh toán QR.'];
-    }
-
-    if ($order['payment_status'] !== 'unpaid') {
-        return ['success' => false, 'message' => 'Đơn hàng này đã được xác nhận thanh toán trước đó.'];
-    }
-
-    $txCode = 'SIM-' . date('YmdHis') . '-' . (int) $orderId;
-    $sql    = "UPDATE payments
-               SET status = 'simulated_confirmed',
-                   transaction_code = ?,
-                   paid_at = NOW(),
-                   note = 'Khách hàng xác nhận đã chuyển khoản QR mô phỏng'
-               WHERE order_id = ? AND status = 'unpaid'";
-
-    pdo_execute($sql, $txCode, (int) $orderId);
-
-    return ['success' => true, 'message' => 'Đã ghi nhận xác nhận thanh toán QR mô phỏng!'];
 }
 
 /**
@@ -379,12 +431,15 @@ function cancelOrderByCustomer($orderId, $userId)
             return ['success' => false, 'message' => 'Không tìm thấy đơn hàng.'];
         }
 
-        if ($order['status'] !== 'pending') {
+        $oldStatus        = (string) $order['status'];
+        $normalizedStatus = ($oldStatus === 'cho_xac_nhan') ? 'pending' : $oldStatus;
+
+        if ($normalizedStatus !== 'pending') {
             $conn->rollBack();
             return ['success' => false, 'message' => 'Chỉ có thể hủy đơn hàng đang ở trạng thái Chờ xác nhận.'];
         }
 
-        if ($order['payment_status'] !== 'unpaid') {
+        if (!in_array((string) $order['payment_status'], ['unpaid', 'cho_thanh_toan'], true)) {
             $conn->rollBack();
             return ['success' => false, 'message' => 'Đơn hàng đã xác nhận thanh toán, vui lòng liên hệ cửa hàng để được hỗ trợ hủy.'];
         }
@@ -411,9 +466,10 @@ function cancelOrderByCustomer($orderId, $userId)
         // Ghi lịch sử trạng thái
         pdo_execute(
             "INSERT INTO order_status_history (order_id, updated_by_id, old_status, new_status, note)
-             VALUES (?, ?, 'pending', 'cancelled', 'Khách hàng tự hủy đơn hàng')",
+             VALUES (?, ?, ?, 'cancelled', 'Khách hàng tự hủy đơn hàng')",
             (int) $orderId,
-            (int) $userId
+            (int) $userId,
+            $oldStatus
         );
 
         $conn->commit();

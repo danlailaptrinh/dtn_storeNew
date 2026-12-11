@@ -1,7 +1,8 @@
 <?php
 
-$orderBadge   = viewOrderStatusBadge($order['status'] ?? 'pending');
-$paymentBadge = viewPaymentStatusBadge($order['payment_status'] ?? 'unpaid');
+$orderBadge      = viewOrderStatusBadge($order['status'] ?? 'pending');
+$paymentBadge    = viewPaymentStatusBadge($order['payment_status'] ?? 'unpaid');
+$isUnpaidPayment = in_array($order['payment_status'] ?? 'unpaid', ['unpaid', 'cho_thanh_toan'], true);
 
 // Nội dung chuỗi QR mô phỏng (chứa mã đơn, số tiền và nội dung chuyển khoản)
 $qrPayload = sprintf(
@@ -117,7 +118,7 @@ $qrImageUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=' .
                             <a href="<?= viewUrl('/orders/' . (int) $order['id']) ?>" class="btn btn-dark">
                                 <i class="bi bi-receipt me-1"></i>Xem chi tiết đơn hàng
                             </a>
-                        <?php elseif ($order['payment_status'] === 'unpaid'): ?>
+                        <?php elseif ($isUnpaidPayment): ?>
                             <form action="<?= viewUrl('/orders/' . (int) $order['id'] . '/qr-confirm') ?>" method="POST" class="d-grid gap-2">
                                 <?= viewCsrfField() ?>
                                 <button type="submit" class="btn btn-dtd btn-lg">

@@ -76,7 +76,8 @@ function getVariantDetailById($variantId)
                 p.image_list,
                 p.status AS product_status,
                 p.brand,
-                c.category_name
+                c.category_name,
+                c.is_visible AS category_visible
             FROM product_variants pv
             INNER JOIN products p ON pv.product_id = p.product_id
             LEFT JOIN categories c ON p.category_id = c.category_id

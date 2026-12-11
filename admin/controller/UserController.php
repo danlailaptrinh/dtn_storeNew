@@ -28,9 +28,10 @@ class UserController
         $offset = ($currentPage - 1) * $perPage;
         $users  = array_slice($users, $offset, $perPage);
 
-        $pageTitle   = 'Quản lý người dùng & Phân quyền | ' . APP_NAME;
-        $activeMenu  = 'users';
-        $currentUser = viewGetUser();
+        $pageTitle     = 'Quản lý người dùng & Phân quyền | ' . APP_NAME;
+        $activeMenu    = 'users';
+        $currentUser   = viewGetUser();
+        $currentUserId = (int) ($currentUser['user_id'] ?? $currentUser['id'] ?? 0);
 
         include __DIR__ . '/../view/layout/header.php';
         include __DIR__ . '/../view/users/index.php';
@@ -76,8 +77,20 @@ class UserController
             exit;
         }
 
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($email === '' || mb_strlen($email, 'UTF-8') > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             setFlash('danger', 'Email không hợp lệ.');
+            header('Location: ' . viewUrl('/admin/users/create'));
+            exit;
+        }
+
+        if ($phone !== '' && !preg_match('/^[0-9+\-\s]{9,15}$/', $phone)) {
+            setFlash('danger', 'Số điện thoại không hợp lệ.');
+            header('Location: ' . viewUrl('/admin/users/create'));
+            exit;
+        }
+
+        if ($address !== '' && mb_strlen($address, 'UTF-8') > 255) {
+            setFlash('danger', 'Địa chỉ không được vượt quá 255 ký tự.');
             header('Location: ' . viewUrl('/admin/users/create'));
             exit;
         }
@@ -88,8 +101,8 @@ class UserController
             exit;
         }
 
-        if (strlen($password) < 6) {
-            setFlash('danger', 'Mật khẩu phải có ít nhất 6 ký tự.');
+        if (trim($password) === '' || strlen($password) < 6 || strlen($password) > 72) {
+            setFlash('danger', 'Mật khẩu phải từ 6 đến 72 ký tự và không được chỉ chứa khoảng trắng.');
             header('Location: ' . viewUrl('/admin/users/create'));
             exit;
         }
@@ -127,10 +140,11 @@ class UserController
             exit;
         }
 
-        $roles       = getAllRoles();
-        $pageTitle   = 'Chi tiết tài khoản | ' . APP_NAME;
-        $activeMenu  = 'users';
-        $currentUser = viewGetUser();
+        $roles         = getAllRoles();
+        $pageTitle     = 'Chi tiết tài khoản | ' . APP_NAME;
+        $activeMenu    = 'users';
+        $currentUser   = viewGetUser();
+        $currentUserId = (int) ($currentUser['user_id'] ?? $currentUser['id'] ?? 0);
 
         include __DIR__ . '/../view/layout/header.php';
         include __DIR__ . '/../view/users/detail.php';
@@ -153,7 +167,8 @@ class UserController
         $currentUser = viewGetUser();
         $myId        = (int) ($currentUser['user_id'] ?? $currentUser['id'] ?? 0);
 
-        if ($userId <= 0 || !getAdminUserById($userId)) {
+        $targetUser = ($userId > 0) ? getAdminUserById($userId) : null;
+        if (!$targetUser) {
             setFlash('danger', 'Không tìm thấy tài khoản.');
             header('Location: ' . viewUrl('/admin/users'));
             exit;
@@ -165,9 +180,23 @@ class UserController
             exit;
         }
 
-        $validRoleIds = array_map('intval', array_column(getAllRoles(), 'id'));
-        if (!in_array($roleId, $validRoleIds, true)) {
+        $roles        = getAllRoles();
+        $selectedRole = null;
+        foreach ($roles as $r) {
+            if ((int) $r['id'] === $roleId) {
+                $selectedRole = $r;
+                break;
+            }
+        }
+        if (!$selectedRole) {
             setFlash('danger', 'Vai trò được chọn không hợp lệ.');
+            header('Location: ' . viewUrl('/admin/users/' . $userId));
+            exit;
+        }
+
+        // Không cho phép hạ quyền nếu đây là tài khoản Admin đang hoạt động cuối cùng
+        if (($targetUser['role_name'] ?? '') === 'admin' && $selectedRole['name'] !== 'admin' && countActiveAdmins($userId) < 1) {
+            setFlash('danger', 'Không thể thay đổi vai trò của tài khoản Admin đang hoạt động cuối cùng trong hệ thống.');
             header('Location: ' . viewUrl('/admin/users/' . $userId));
             exit;
         }
@@ -205,15 +234,23 @@ class UserController
             exit;
         }
 
-        $currentStatus = getAdminUserStatusById($userId);
-        if ($currentStatus === null) {
+        $targetUser = getAdminUserById($userId);
+        if (!$targetUser) {
             setFlash('danger', 'Không tìm thấy tài khoản.');
             header('Location: ' . viewUrl('/admin/users'));
             exit;
         }
 
-        $isActive  = ($currentStatus === 'hoat_dong' || (int) $currentStatus === 1);
+        $isActive  = ((int) $targetUser['status'] === 1);
         $newStatus = $isActive ? '0' : '1';
+
+        // Không cho phép khóa tài khoản Admin đang hoạt động cuối cùng của hệ thống
+        if ($newStatus === '0' && ($targetUser['role_name'] ?? '') === 'admin' && countActiveAdmins($userId) < 1) {
+            setFlash('danger', 'Không thể khóa tài khoản Admin đang hoạt động cuối cùng trong hệ thống.');
+            header('Location: ' . viewUrl('/admin/users'));
+            exit;
+        }
+
         updateAdminUserStatus($userId, $newStatus);
 
         setFlash('success', $newStatus === '0' ? 'Đã khóa tài khoản thành công!' : 'Đã mở khóa tài khoản thành công!');

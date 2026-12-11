@@ -37,12 +37,29 @@ class ReviewController
     }
 
     /**
+     * Xây dựng đường dẫn quay lại danh sách đánh giá an toàn (chỉ giữ tham số lọc hợp lệ)
+     */
+    private function buildReturnUrl($rawQuery)
+    {
+        $parsed = [];
+        parse_str((string) $rawQuery, $parsed);
+
+        $safe = array_filter([
+            'keyword' => isset($parsed['keyword']) ? trim((string) $parsed['keyword']) : '',
+            'rating'  => isset($parsed['rating']) ? trim((string) $parsed['rating']) : '',
+            'status'  => isset($parsed['status']) ? trim((string) $parsed['status']) : '',
+            'page'    => isset($parsed['page']) && (int) $parsed['page'] > 1 ? (int) $parsed['page'] : null,
+        ], fn($v) => $v !== '' && $v !== null);
+
+        return viewUrl('/admin/reviews' . (!empty($safe) ? '?' . http_build_query($safe) : ''));
+    }
+
+    /**
      * Ẩn hoặc hiện lại 1 đánh giá (/admin/reviews/toggle-status)
      */
     public function toggleStatus()
     {
-        $returnQuery = trim((string) ($_POST['return_query'] ?? ''));
-        $redirectUrl = viewUrl('/admin/reviews' . ($returnQuery !== '' ? '?' . $returnQuery : ''));
+        $redirectUrl = $this->buildReturnUrl($_POST['return_query'] ?? '');
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !verifyCsrfToken($_POST['csrf_token'] ?? null)) {
             setFlash('danger', 'Yêu cầu không hợp lệ.');
@@ -68,8 +85,7 @@ class ReviewController
      */
     public function delete()
     {
-        $returnQuery = trim((string) ($_POST['return_query'] ?? ''));
-        $redirectUrl = viewUrl('/admin/reviews' . ($returnQuery !== '' ? '?' . $returnQuery : ''));
+        $redirectUrl = $this->buildReturnUrl($_POST['return_query'] ?? '');
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !verifyCsrfToken($_POST['csrf_token'] ?? null)) {
             setFlash('danger', 'Yêu cầu không hợp lệ.');
@@ -84,8 +100,83 @@ class ReviewController
             exit;
         }
 
-        deleteAdminReview($reviewId);
-        setFlash('success', 'Đã xóa đánh giá thành công!');
+        if (deleteAdminReview($reviewId)) {
+            setFlash('success', 'Đã xóa đánh giá thành công!');
+        } else {
+            setFlash('danger', 'Không thể xóa đánh giá.');
+        }
+
+        header('Location: ' . $redirectUrl);
+        exit;
+    }
+
+    /**
+     * Admin chỉnh sửa / kiểm duyệt nội dung câu trả lời (/admin/reviews/reply-update)
+     */
+    public function updateReply()
+    {
+        $redirectUrl = $this->buildReturnUrl($_POST['return_query'] ?? '');
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            setFlash('danger', 'Yêu cầu không hợp lệ.');
+            header('Location: ' . $redirectUrl);
+            exit;
+        }
+
+        $reviewId     = (int) ($_POST['review_id'] ?? 0);
+        $replyContent = trim((string) ($_POST['reply_content'] ?? ''));
+        $len          = mb_strlen($replyContent, 'UTF-8');
+
+        if ($reviewId <= 0 || !getAdminReviewById($reviewId)) {
+            setFlash('danger', 'Không tìm thấy đánh giá.');
+            header('Location: ' . $redirectUrl);
+            exit;
+        }
+
+        if ($len < 5 || $len > 1000) {
+            setFlash('danger', 'Nội dung câu trả lời phải từ 5 đến 1000 ký tự.');
+            header('Location: ' . $redirectUrl);
+            exit;
+        }
+
+        $currentUser = viewGetUser();
+        $adminId     = (int) ($currentUser['user_id'] ?? $currentUser['id'] ?? 0);
+
+        if (updateAdminReviewReply($reviewId, $replyContent, $adminId)) {
+            setFlash('success', 'Đã cập nhật nội dung câu trả lời đánh giá!');
+        } else {
+            setFlash('danger', 'Không thể cập nhật câu trả lời.');
+        }
+
+        header('Location: ' . $redirectUrl);
+        exit;
+    }
+
+    /**
+     * Admin xóa câu trả lời đánh giá để kiểm duyệt (/admin/reviews/reply-delete)
+     */
+    public function deleteReply()
+    {
+        $redirectUrl = $this->buildReturnUrl($_POST['return_query'] ?? '');
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            setFlash('danger', 'Yêu cầu không hợp lệ.');
+            header('Location: ' . $redirectUrl);
+            exit;
+        }
+
+        $reviewId = (int) ($_POST['review_id'] ?? 0);
+        if ($reviewId <= 0 || !getAdminReviewById($reviewId)) {
+            setFlash('danger', 'Không tìm thấy đánh giá.');
+            header('Location: ' . $redirectUrl);
+            exit;
+        }
+
+        if (deleteAdminReviewReply($reviewId)) {
+            setFlash('success', 'Đã xóa câu trả lời đánh giá thành công!');
+        } else {
+            setFlash('warning', 'Đánh giá này chưa có câu trả lời để xóa.');
+        }
 
         header('Location: ' . $redirectUrl);
         exit;

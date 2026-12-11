@@ -41,34 +41,45 @@ class ProductController
 
         $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
 
-        foreach ($files['error'] as $i => $error) {
-            if ($error === UPLOAD_ERR_NO_FILE) {
-                continue;
-            }
-            if ($error !== UPLOAD_ERR_OK) {
-                throw new RuntimeException('Có lỗi khi tải ảnh lên.');
-            }
+        try {
+            foreach ($files['error'] as $i => $error) {
+                if ($error === UPLOAD_ERR_NO_FILE) {
+                    continue;
+                }
+                if ($error !== UPLOAD_ERR_OK) {
+                    throw new RuntimeException('Có lỗi khi tải ảnh lên.');
+                }
 
-            $tmpName = $files['tmp_name'][$i];
-            $size    = (int) $files['size'][$i];
-            $ext     = strtolower(pathinfo((string) $files['name'][$i], PATHINFO_EXTENSION));
+                $tmpName = $files['tmp_name'][$i];
+                $size    = (int) $files['size'][$i];
+                $ext     = strtolower(pathinfo((string) $files['name'][$i], PATHINFO_EXTENSION));
 
-            if (!in_array($ext, $allowedExtensions, true)) {
-                throw new RuntimeException('Chỉ chấp nhận định dạng ảnh JPG, JPEG, PNG, WEBP.');
-            }
-            if ($size <= 0 || $size > 5 * 1024 * 1024) {
-                throw new RuntimeException('Dung lượng mỗi ảnh tối đa là 5MB.');
-            }
-            if (@getimagesize($tmpName) === false) {
-                throw new RuntimeException('File tải lên không phải là hình ảnh hợp lệ.');
-            }
+                if (!in_array($ext, $allowedExtensions, true)) {
+                    throw new RuntimeException('Chỉ chấp nhận định dạng ảnh JPG, JPEG, PNG, WEBP.');
+                }
+                if ($size <= 0 || $size > 5 * 1024 * 1024) {
+                    throw new RuntimeException('Dung lượng mỗi ảnh tối đa là 5MB.');
+                }
+                if (@getimagesize($tmpName) === false) {
+                    throw new RuntimeException('File tải lên không phải là hình ảnh hợp lệ.');
+                }
 
-            $fileName = 'phone_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
-            if (!move_uploaded_file($tmpName, $uploadDir . $fileName)) {
-                throw new RuntimeException('Không thể lưu file ảnh vào máy chủ.');
-            }
+                $fileName = 'phone_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+                if (!move_uploaded_file($tmpName, $uploadDir . $fileName)) {
+                    throw new RuntimeException('Không thể lưu file ảnh vào máy chủ.');
+                }
 
-            $savedPaths[] = 'assets/uploads/products/' . $fileName;
+                $savedPaths[] = 'assets/uploads/products/' . $fileName;
+            }
+        } catch (Throwable $e) {
+            // Dọn các ảnh đã lưu trước đó nếu có ảnh bị lỗi giữa chừng
+            foreach ($savedPaths as $path) {
+                $fullPath = dirname(__DIR__, 2) . '/' . $path;
+                if (is_file($fullPath)) {
+                    unlink($fullPath);
+                }
+            }
+            throw $e;
         }
 
         return $savedPaths;
@@ -167,15 +178,66 @@ class ProductController
         $stock     = filter_var($_POST['init_stock'] ?? null, FILTER_VALIDATE_INT);
         $salePrice = trim((string) ($_POST['init_sale_price'] ?? ''));
 
-        // 3. Kiểm tra dữ liệu đầu vào cơ bản
-        if ($productName === '' || $categoryId <= 0 || $brand === '') {
-            setFlash('danger', 'Vui lòng nhập đầy đủ tên điện thoại, danh mục và thương hiệu.');
+        // 3. Kiểm tra dữ liệu đầu vào bắt buộc & tính hợp lệ của giá, tồn kho, danh mục
+        if ($productName === '' || mb_strlen($productName, 'UTF-8') > 255 || $categoryId <= 0 || $brand === '' || mb_strlen($brand, 'UTF-8') > 120) {
+            setFlash('danger', 'Vui lòng nhập đầy đủ tên điện thoại, danh mục và thương hiệu hợp lệ.');
             header('Location: ' . viewUrl('/admin/products/create'));
             exit;
         }
 
-        if ($sku === '' || $color === '' || $ram === false || $ram < 0 || $storage === false || $storage <= 0 || $stock === false || $stock < 0 || !is_numeric($salePrice) || (float) $salePrice < 0) {
-            setFlash('danger', 'Thông tin biến thể đầu tiên (RAM, dung lượng, màu sắc, SKU, giá bán, tồn kho) chưa hợp lệ.');
+        // Kiểm tra danh mục có tồn tại trong database không
+        $validCatIds = array_map('intval', array_column(getCategoryOptionsForProduct(), 'id'));
+        if (!in_array($categoryId, $validCatIds, true)) {
+            setFlash('danger', 'Danh mục được chọn không tồn tại.');
+            header('Location: ' . viewUrl('/admin/products/create'));
+            exit;
+        }
+
+        // Kiểm tra giá niêm yết và giá cũ không âm
+        $listPriceVal = null;
+        if ($listPrice !== '') {
+            if (!is_numeric($listPrice) || (float) $listPrice <= 0) {
+                setFlash('danger', 'Giá niêm yết phải là số dương hợp lệ.');
+                header('Location: ' . viewUrl('/admin/products/create'));
+                exit;
+            }
+            $listPriceVal = (float) $listPrice;
+        }
+
+        $oldPriceVal = null;
+        if ($oldPrice !== '') {
+            if (!is_numeric($oldPrice) || (float) $oldPrice <= 0) {
+                setFlash('danger', 'Giá cũ phải là số dương hợp lệ.');
+                header('Location: ' . viewUrl('/admin/products/create'));
+                exit;
+            }
+            $oldPriceVal = (float) $oldPrice;
+        }
+
+        // Kiểm tra thông tin biến thể đầu tiên
+        if (
+            $sku === '' || strlen($sku) > 100 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $sku)
+            || $color === '' || mb_strlen($color, 'UTF-8') > 80
+            || $ram === false || $ram <= 0
+            || $storage === false || $storage <= 0
+            || $stock === false || $stock < 0
+            || !is_numeric($salePrice) || (float) $salePrice <= 0
+        ) {
+            setFlash('danger', 'Thông tin biến thể đầu tiên chưa hợp lệ (RAM > 0, dung lượng > 0, giá bán > 0, tồn kho >= 0, mã SKU không dấu).');
+            header('Location: ' . viewUrl('/admin/products/create'));
+            exit;
+        }
+
+        $salePriceVal = (float) $salePrice;
+
+        // Kiểm tra quan hệ hợp lý giữa giá cũ, giá niêm yết và giá bán
+        if ($oldPriceVal !== null && $listPriceVal !== null && $oldPriceVal < $listPriceVal) {
+            setFlash('danger', 'Giá cũ không được nhỏ hơn giá niêm yết.');
+            header('Location: ' . viewUrl('/admin/products/create'));
+            exit;
+        }
+        if ($oldPriceVal !== null && $oldPriceVal < $salePriceVal) {
+            setFlash('danger', 'Giá cũ không được nhỏ hơn giá bán của biến thể.');
             header('Location: ' . viewUrl('/admin/products/create'));
             exit;
         }
@@ -191,8 +253,8 @@ class ProductController
                 'description'     => $description,
                 'image_list'      => json_encode($savedImages, JSON_UNESCAPED_SLASHES),
                 'status'          => $status,
-                'list_price'      => $listPrice !== '' ? (float) $listPrice : null,
-                'old_price'       => $oldPrice !== '' ? (float) $oldPrice : null,
+                'list_price'      => $listPriceVal,
+                'old_price'       => $oldPriceVal,
                 'screen'          => $screen,
                 'chip'            => $chip,
                 'promotion_label' => $promotionLabel,
@@ -203,7 +265,7 @@ class ProductController
                 'ram'            => (int) $ram,
                 'storage'        => (int) $storage,
                 'color'          => $color,
-                'sale_price'     => (float) $salePrice,
+                'sale_price'     => $salePriceVal,
                 'stock_quantity' => (int) $stock,
             ];
 
@@ -278,19 +340,24 @@ class ProductController
         $status      = ($_POST['status'] ?? 'dang_ban') === 'ngung_ban' ? 'ngung_ban' : 'dang_ban';
         $isFeatured  = (isset($_POST['is_featured']) && (string) $_POST['is_featured'] === '1') ? 1 : 0;
 
-        if ($productName === '' || $categoryId <= 0) {
+        if ($productName === '' || mb_strlen($productName, 'UTF-8') > 255 || $categoryId <= 0) {
             setFlash('danger', 'Vui lòng nhập tên sản phẩm và chọn danh mục hợp lệ.');
             header('Location: ' . viewUrl('/admin/products/edit/' . (int) $id));
             exit;
         }
 
-        // Đồng bộ tên thương hiệu theo danh mục mới chọn
-        $brand = (string) $old['brand'];
+        // Kiểm tra danh mục được chọn có tồn tại không & đồng bộ tên thương hiệu
+        $brand         = null;
         foreach (getCategoryOptionsForProduct() as $cat) {
             if ((int) $cat['id'] === $categoryId) {
                 $brand = $cat['name'];
                 break;
             }
+        }
+        if ($brand === null) {
+            setFlash('danger', 'Danh mục được chọn không tồn tại.');
+            header('Location: ' . viewUrl('/admin/products/edit/' . (int) $id));
+            exit;
         }
 
         $data = [

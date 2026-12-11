@@ -28,7 +28,7 @@
                 <label class="form-label small fw-semibold">Trạng thái đơn</label>
                 <select name="status" class="form-select">
                     <option value="">Tất cả</option>
-                    <option value="pending"   <?= ($filters['status'] ?? '') === 'pending'   ? 'selected' : '' ?>>Chờ xác nhận</option>
+                    <option value="pending"   <?= in_array($filters['status'] ?? '', ['pending', 'cho_xac_nhan'], true) ? 'selected' : '' ?>>Chờ xác nhận</option>
                     <option value="confirmed" <?= ($filters['status'] ?? '') === 'confirmed' ? 'selected' : '' ?>>Đã xác nhận</option>
                     <option value="shipping"  <?= ($filters['status'] ?? '') === 'shipping'  ? 'selected' : '' ?>>Đang giao hàng</option>
                     <option value="delivered" <?= ($filters['status'] ?? '') === 'delivered' ? 'selected' : '' ?>>Đã giao hàng</option>
@@ -40,7 +40,7 @@
                 <label class="form-label small fw-semibold">Trạng thái thanh toán</label>
                 <select name="payment_status" class="form-select">
                     <option value="">Tất cả</option>
-                    <option value="unpaid"              <?= ($filters['payment_status'] ?? '') === 'unpaid'              ? 'selected' : '' ?>>Chưa thanh toán</option>
+                    <option value="unpaid"              <?= in_array($filters['payment_status'] ?? '', ['unpaid', 'cho_thanh_toan'], true) ? 'selected' : '' ?>>Chưa thanh toán</option>
                     <option value="paid"                <?= ($filters['payment_status'] ?? '') === 'paid'                ? 'selected' : '' ?>>Đã thanh toán (COD)</option>
                     <option value="simulated_confirmed" <?= ($filters['payment_status'] ?? '') === 'simulated_confirmed' ? 'selected' : '' ?>>Đã xác nhận QR mô phỏng</option>
                 </select>

@@ -33,7 +33,7 @@ class CartController
                 }
 
                 $v = $variantsMap[$variantId];
-                if ($v['product_status'] !== 'dang_ban' || (int) $v['is_on_sale'] !== 1 || (int) $v['stock_quantity'] <= 0) {
+                if ($v['product_status'] !== 'dang_ban' || (int) $v['is_on_sale'] !== 1 || (int) ($v['category_visible'] ?? 0) !== 1 || (int) $v['stock_quantity'] <= 0) {
                     unset($_SESSION['cart'][$variantId]);
                     continue;
                 }
@@ -98,7 +98,7 @@ class CartController
 
         // Kiểm tra biến thể trong database
         $variant = getVariantDetailById($variantId);
-        if (!$variant || $variant['product_status'] !== 'dang_ban' || (int) $variant['is_on_sale'] !== 1) {
+        if (!$variant || $variant['product_status'] !== 'dang_ban' || (int) $variant['is_on_sale'] !== 1 || (int) ($variant['category_visible'] ?? 0) !== 1) {
             setFlash('danger', 'Phiên bản sản phẩm không tồn tại hoặc đã ngừng bán.');
             header('Location: ' . viewUrl('/products'));
             exit;
@@ -171,7 +171,7 @@ class CartController
             }
 
             $variant = getVariantDetailById($variantId);
-            if (!$variant || $variant['product_status'] !== 'dang_ban' || (int) $variant['is_on_sale'] !== 1 || (int) $variant['stock_quantity'] <= 0) {
+            if (!$variant || $variant['product_status'] !== 'dang_ban' || (int) $variant['is_on_sale'] !== 1 || (int) ($variant['category_visible'] ?? 0) !== 1 || (int) $variant['stock_quantity'] <= 0) {
                 unset($_SESSION['cart'][$variantId]);
                 $warnings[] = 'Một sản phẩm đã hết hàng hoặc ngừng bán nên được xóa khỏi giỏ.';
                 continue;
