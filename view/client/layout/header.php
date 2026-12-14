@@ -25,13 +25,12 @@ $pendingReviewCount = !empty($pendingReviewProducts) && is_array($pendingReviewP
         <div class="container">
             <div class="row align-items-center g-3">
                 <!-- Logo -->
-                <!-- Logo -->
                 <div class="col-6 col-lg-3">
                     <a href="<?= viewUrl('/') ?>" class="text-white text-decoration-none d-inline-flex align-items-center gap-2">
-                        <img src="<?= viewAsset('images/logo_DTD.png') ?>" alt="<?= viewE(APP_NAME) ?>" height="48" class="rounded-3 shadow-xs">
+                        <img src="<?= viewAsset('images/logo_DTD.png') ?>" alt="<?= viewE(APP_NAME) ?>" class="dtd-header-logo rounded-3 shadow-xs">
                         <div>
                             <div class="fw-bold fs-5 lh-1"><?= viewE(APP_NAME) ?></div>
-                            <small class="ui-style-3 opacity-75">Smartphone Chính Hãng</small>
+                            <small class="ui-style-3 dtd-header-tagline opacity-75">Smartphone Chính Hãng</small>
                         </div>
                     </a>
                 </div>
@@ -55,8 +54,8 @@ $pendingReviewCount = !empty($pendingReviewProducts) && is_array($pendingReviewP
                 <!-- Tài khoản & Giỏ hàng -->
                 <div class="col-6 col-lg-4 order-2 order-lg-3 d-flex justify-content-end align-items-center gap-2">
                     <!-- Giỏ hàng -->
-                    <a href="<?= viewUrl('/cart') ?>" class="btn btn-outline-light position-relative btn-sm px-3 py-2">
-                        <i class="bi bi-cart3 me-1"></i>
+                    <a href="<?= viewUrl('/cart') ?>" class="btn btn-outline-light position-relative btn-sm px-3 py-2 dtd-cart-nav-btn flex-shrink-0">
+                        <i class="bi bi-cart3 me-sm-1"></i>
                         <span class="d-none d-sm-inline">Giỏ hàng</span>
                         <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-dark">
                             <?= (int) $cartCount ?>
@@ -66,9 +65,9 @@ $pendingReviewCount = !empty($pendingReviewProducts) && is_array($pendingReviewP
                     <!-- Tài khoản -->
                     <?php if ($currentUser): ?>
                         <div class="dropdown">
-                            <button class="btn btn-light text-danger fw-semibold btn-sm px-3 py-2 dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                                <i class="bi bi-person-circle me-1"></i>
-                                <?= viewE($currentUser['full_name']) ?>
+                            <button class="btn btn-light text-danger fw-semibold btn-sm px-3 py-2 dropdown-toggle dtd-account-btn d-inline-flex align-items-center" type="button" data-bs-toggle="dropdown">
+                                <i class="bi bi-person-circle me-1 flex-shrink-0"></i>
+                                <span class="dtd-account-name"><?= viewE($currentUser['full_name']) ?></span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                                 <?php if (($currentUser['role_name'] ?? '') === 'admin'): ?>
@@ -110,7 +109,7 @@ $pendingReviewCount = !empty($pendingReviewProducts) && is_array($pendingReviewP
     <!-- MENU DANH MỤC ĐIỆN THOẠI -->
     <nav class="dtd-category-bar shadow-xs">
         <div class="container">
-            <div class="d-flex align-items-center gap-2 py-2 overflow-auto">
+            <div class="d-flex align-items-center gap-2 py-2 overflow-auto dtd-category-scroll">
                 <a href="<?= viewUrl('/products') ?>"
                    class="dtd-category-link <?= ($activeCatSlug === '' && str_contains($_SERVER['REQUEST_URI'] ?? '', '/products')) ? 'active' : '' ?>">
                     <i class="bi bi-grid me-1"></i>Tất cả điện thoại

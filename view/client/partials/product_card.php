@@ -21,7 +21,7 @@ $reviewCount = (int) ($product['review_count'] ?? 0);
         >
     </a>
 
-    <div class="p-3 d-flex flex-column flex-grow-1">
+    <div class="p-3 d-flex flex-column flex-grow-1 dtd-product-body">
         <div class="mb-1">
             <span class="badge bg-light text-secondary border small">
                 <?= viewE($product['category_name']) ?>

@@ -1,8 +1,4 @@
 <?php
-/**
- * File khởi chạy và điều hướng phía Khách hàng (Client)
- * Phong cách switch-case đơn giản giống DuAnMau
- */
 
 include_once __DIR__ . '/config/view_helpers.php';
 include_once __DIR__ . '/config/pdo.php';

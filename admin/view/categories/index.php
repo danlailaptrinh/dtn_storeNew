@@ -18,7 +18,7 @@
             <div class="col-md-6">
                 <input type="text" name="keyword" class="form-control" placeholder="Tìm kiếm theo tên hoặc slug danh mục..." value="<?= viewE($keyword ?? '') ?>">
             </div>
-            <div class="col-auto">
+            <div class="col-12 col-md-auto d-flex gap-2">
                 <button type="submit" class="btn btn-dtd"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
                 <a href="<?= viewUrl('/admin/categories') ?>" class="btn btn-outline-secondary">Đặt lại</a>
             </div>

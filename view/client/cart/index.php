@@ -14,7 +14,7 @@
         <div class="col-lg-8">
             <div class="card border-0 shadow-sm">
                 <div class="table-responsive">
-                    <table class="table align-middle mb-0">
+                    <table class="table align-middle mb-0 dtd-cart-table">
                         <thead class="table-light small text-uppercase">
                             <tr>
                                 <th>Sản phẩm</th>
@@ -27,15 +27,15 @@
                         <tbody>
                             <?php foreach ($cartItems as $item): ?>
                                 <tr>
-                                    <td>
+                                    <td class="dtd-cart-product-cell">
                                         <div class="d-flex align-items-center gap-3">
                                             <img
                                                 src="<?= viewImage($item['primary_image']) ?>"
                                                 alt="<?= viewE($item['product_name']) ?>"
                                                 style="width: 64px; height: 64px; object-fit: contain;"
-                                                class="border rounded p-1 bg-white"
+                                                class="border rounded p-1 bg-white flex-shrink-0"
                                             >
-                                            <div>
+                                            <div class="min-w-0">
                                                 <a href="<?= viewUrl('/product/' . $item['product_slug']) ?>" class="fw-semibold text-dark text-decoration-none d-block">
                                                     <?= viewE($item['product_name']) ?>
                                                 </a>
@@ -49,11 +49,11 @@
                                         </div>
                                     </td>
 
-                                    <td class="text-end fw-semibold">
+                                    <td class="text-end fw-semibold" data-label="Đơn giá">
                                         <?= viewPrice($item['unit_price']) ?>
                                     </td>
 
-                                    <td>
+                                    <td data-label="Số lượng">
                                         <div class="input-group input-group-sm qty-control">
                                             <button class="btn btn-outline-secondary qty-minus" type="button">-</button>
                                             <input
@@ -69,11 +69,11 @@
                                         </div>
                                     </td>
 
-                                    <td class="text-end fw-bold text-danger">
+                                    <td class="text-end fw-bold text-danger" data-label="Thành tiền">
                                         <?= viewPrice($item['subtotal']) ?>
                                     </td>
 
-                                    <td class="text-center">
+                                    <td class="text-center" data-label="Xóa">
                                         <form action="<?= viewUrl('/cart/remove') ?>" method="POST" class="d-inline">
                                             <?= viewCsrfField() ?>
                                             <input type="hidden" name="variant_id" value="<?= (int) $item['variant_id'] ?>">
@@ -88,7 +88,7 @@
                     </table>
                 </div>
 
-                <div class="card-footer bg-white d-flex flex-wrap justify-content-between gap-2 py-3">
+                <div class="card-footer bg-white d-flex flex-wrap justify-content-between gap-2 py-3 dtd-cart-footer-actions">
                     <a href="<?= viewUrl('/products') ?>" class="btn btn-outline-secondary btn-sm">
                         <i class="bi bi-arrow-left me-1"></i>Tiếp tục mua sắm
                     </a>

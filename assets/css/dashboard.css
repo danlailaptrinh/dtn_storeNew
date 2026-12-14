@@ -5,9 +5,38 @@
     --dtd-sidebar-bg: #1e2125;
 }
 
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
 body {
     background-color: #f4f6f8;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow-wrap: break-word;
+}
+
+img,
+canvas {
+    max-width: 100%;
+}
+
+.table-responsive {
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+}
+
+.dashboard-chart-wrap {
+    position: relative;
+    width: 100%;
+    min-height: 220px;
 }
 
 .dashboard-wrapper {
@@ -78,10 +107,18 @@ body {
     color: #fff;
 }
 
-@media (max-width: 991.98px) {
-    .dashboard-sidebar {
-        width: 100%;
-    }
+.dashboard-sidebar-logo {
+    height: 44px;
+    width: auto;
+    object-fit: contain;
+}
+
+.dashboard-menu-toggle {
+    min-height: 38px;
+    min-width: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 /* Các class tiện ích kích thước & typography cho giao diện MVC */
@@ -104,3 +141,85 @@ body {
 .ui-style-17 { font-size: 0.7rem; }
 .ui-style-18 { min-width: 260px; }
 .ui-style-19 { min-width: 170px; }
+
+@media (max-width: 991.98px) {
+    .dashboard-sidebar {
+        width: 100%;
+    }
+
+    .dashboard-sidebar .brand-box {
+        border-bottom: 0;
+        padding-bottom: 0 !important;
+        margin-bottom: 0 !important;
+    }
+
+    .dashboard-sidebar-nav-collapse.show,
+    .dashboard-sidebar-nav-collapse.collapsing {
+        margin-top: 0.75rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .dashboard-sidebar .nav-link {
+        padding: 0.7rem 0.9rem;
+        min-height: 42px;
+        display: flex;
+        align-items: center;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .dashboard-topbar {
+        padding: 0.75rem 1rem !important;
+        gap: 0.5rem;
+    }
+
+    .dashboard-main main {
+        padding: 1rem !important;
+    }
+
+    .dashboard-main .card-body.p-4 {
+        padding: 1rem !important;
+    }
+
+    .dashboard-main .pagination {
+        flex-wrap: wrap;
+        gap: 0.25rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .dashboard-sidebar {
+        padding: 0.75rem 0.9rem !important;
+    }
+
+    .dashboard-sidebar-logo {
+        height: 36px;
+    }
+
+    .dashboard-topbar {
+        padding: 0.65rem 0.75rem !important;
+    }
+
+    .dashboard-main main {
+        padding: 0.75rem !important;
+    }
+
+    .dashboard-main .h4 {
+        font-size: 1.15rem;
+    }
+
+    .ui-style-13 {
+        width: 42%;
+    }
+}
+
+@media (max-width: 359.98px) {
+    .dashboard-topbar-subtitle {
+        font-size: 0.75rem;
+    }
+
+    .dashboard-sidebar .fs-5 {
+        font-size: 1rem !important;
+    }
+}

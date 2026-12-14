@@ -5,7 +5,7 @@ $productId = (int)($product['product_id'] ?? $product['id'] ?? 0);
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <h1 class="h4 fw-bold mb-0">Sửa sản phẩm: <?= viewE($product['product_name'] ?? $product['name'] ?? '') ?></h1>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
         <a href="<?= viewUrl('/admin/products/' . $productId . '/images') ?>" class="btn btn-outline-info btn-sm">
             <i class="bi bi-images me-1"></i>Quản lý ảnh
         </a>

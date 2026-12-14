@@ -1,8 +1,4 @@
 <?php
-/**
- * File khởi chạy và điều hướng phía Quản trị viên (Admin)
- * Phong cách switch-case đơn giản giống DuAnMau
- */
 
 include_once __DIR__ . '/../config/view_helpers.php';
 include_once __DIR__ . '/../config/pdo.php';
@@ -288,7 +284,7 @@ switch ($route) {
             $currentUser = viewGetUser();
             $pageTitle   = '404 - Không tìm thấy trang | ' . APP_NAME;
             include __DIR__ . '/view/layout/header.php';
-            ?>
+?>
             <div class="card border-0 shadow-sm my-3">
                 <div class="card-body p-4 p-md-5 text-center">
                     <span class="badge bg-danger mb-3 px-3 py-2">HTTP 404</span>
@@ -297,7 +293,7 @@ switch ($route) {
                     <a href="<?= viewUrl('/admin') ?>" class="btn btn-dtd">Quay về Tổng quan</a>
                 </div>
             </div>
-            <?php
+<?php
             include __DIR__ . '/view/layout/footer.php';
         }
         break;

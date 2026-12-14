@@ -7,10 +7,35 @@
     --dtd-muted: #6c757d;
 }
 
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
 body {
     background-color: var(--dtd-bg);
     color: var(--dtd-text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow-wrap: break-word;
+}
+
+img,
+svg,
+canvas {
+    max-width: 100%;
+    height: auto;
+}
+
+.table-responsive {
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
 }
 
 /* Header & Navigation */
@@ -239,29 +264,29 @@ body {
     color: #fff;
 }
 
-@media (max-width: 575.98px) {
-    .dtd-product-thumb {
-        height: 165px;
-        padding: 0.9rem 0.75rem 0.5rem;
-    }
+.dtd-header-logo {
+    height: 48px;
+    width: auto;
+    object-fit: contain;
+    flex-shrink: 0;
+}
 
-    .dtd-product-thumb img {
-        max-height: 135px;
-    }
+.dtd-account-btn {
+    max-width: 190px;
+}
 
-    .dtd-main-image-box {
-        height: 270px;
-        padding: 1rem;
-    }
+.dtd-account-name {
+    display: inline-block;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
 
-    .dtd-main-image-box img {
-        max-height: 230px;
-    }
-
-    .dtd-thumb-btn {
-        width: 56px;
-        height: 56px;
-    }
+.dtd-category-scroll {
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
 }
 
 /* Các class tiện ích kích thước & typography cho giao diện MVC */
@@ -284,4 +309,265 @@ body {
 .ui-style-17 { font-size: 0.7rem; }
 .ui-style-18 { min-width: 260px; }
 .ui-style-19 { min-width: 170px; }
+
+@media (max-width: 991.98px) {
+    .dtd-main-image-box {
+        height: 340px;
+    }
+
+    .dtd-main-image-box img {
+        max-height: 295px;
+    }
+}
+
+/* Bảng giỏ hàng chuyển sang dạng thẻ sản phẩm trên mobile (< 768px) */
+@media (max-width: 767.98px) {
+    .dtd-cart-table thead {
+        display: none;
+    }
+
+    .dtd-cart-table,
+    .dtd-cart-table tbody,
+    .dtd-cart-table tr,
+    .dtd-cart-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .dtd-cart-table tr {
+        padding: 0.9rem 0.95rem;
+        border-bottom: 1px solid #e9ecef;
+    }
+
+    .dtd-cart-table tr:last-child {
+        border-bottom: 0;
+    }
+
+    .dtd-cart-table td {
+        border: 0;
+        padding: 0.35rem 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        text-align: right !important;
+    }
+
+    .dtd-cart-table td.dtd-cart-product-cell {
+        display: block;
+        text-align: left !important;
+        padding-top: 0;
+        padding-bottom: 0.6rem;
+        margin-bottom: 0.35rem;
+        border-bottom: 1px dashed #e9ecef;
+    }
+
+    .dtd-cart-table td[data-label]::before {
+        content: attr(data-label);
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--dtd-muted);
+        text-align: left;
+        flex-shrink: 0;
+    }
+
+    .dtd-cart-table .qty-control {
+        width: 128px;
+        margin-left: auto;
+    }
+
+    .dtd-cart-table .qty-control .btn,
+    .dtd-cart-table .qty-control .form-control {
+        min-height: 36px;
+    }
+
+    .dtd-cart-footer-actions > * {
+        flex: 1 1 auto;
+        text-align: center;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .dtd-header {
+        padding-top: 0.75rem !important;
+        padding-bottom: 0.75rem !important;
+    }
+
+    .dtd-header-logo {
+        height: 38px;
+    }
+
+    .dtd-header .fs-5 {
+        font-size: 1rem !important;
+    }
+
+    .dtd-account-name {
+        max-width: 82px;
+    }
+
+    .dtd-cart-nav-btn {
+        margin-right: 0.25rem;
+    }
+
+    .dtd-category-link {
+        padding: 0.45rem 0.75rem;
+        font-size: 0.86rem;
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .dtd-hero-banner {
+        padding: 1.25rem !important;
+    }
+
+    .dtd-hero-banner .display-6 {
+        font-size: 1.45rem;
+        line-height: 1.3;
+    }
+
+    .dtd-product-thumb {
+        height: 155px;
+        padding: 0.75rem 0.6rem 0.45rem;
+    }
+
+    .dtd-product-thumb img {
+        max-height: 125px;
+    }
+
+    .dtd-product-body {
+        padding: 0.65rem !important;
+    }
+
+    .dtd-product-title {
+        font-size: 0.86rem;
+        min-height: 2.5rem;
+    }
+
+    .dtd-price-now {
+        font-size: 0.94rem;
+    }
+
+    .dtd-price-old {
+        font-size: 0.78rem;
+    }
+
+    .dtd-product-card .btn {
+        min-height: 36px;
+        font-size: 0.8rem;
+        padding: 0.35rem 0.45rem;
+    }
+
+    .dtd-main-image-box {
+        height: 260px;
+        padding: 0.9rem;
+    }
+
+    .dtd-main-image-box img {
+        max-height: 225px;
+    }
+
+    .dtd-thumb-btn {
+        width: 54px;
+        height: 54px;
+    }
+
+    .variant-btn {
+        min-height: 40px;
+        padding: 0.4rem 0.75rem;
+        font-size: 0.85rem;
+    }
+
+    .dtd-add-cart-form .qty-control {
+        width: 132px;
+    }
+
+    .dtd-add-cart-form .qty-control .btn,
+    .dtd-add-cart-form .qty-control .form-control {
+        min-height: 42px;
+    }
+
+    .dtd-add-cart-form #addToCartBtn {
+        width: 100%;
+        min-height: 46px;
+        font-size: 1rem;
+    }
+
+    .card-body.p-4,
+    .card-body.p-md-5 {
+        padding: 1rem !important;
+    }
+
+    .ui-style-6 {
+        width: min(220px, 100%);
+        height: auto;
+        aspect-ratio: 1 / 1;
+    }
+
+    .ui-style-7,
+    .ui-style-10,
+    .ui-style-13 {
+        width: 42%;
+    }
+
+    .ui-style-9 {
+        width: 42%;
+    }
+
+    .badge.fs-6 {
+        font-size: 0.85rem !important;
+        white-space: normal;
+        word-break: break-word;
+    }
+}
+
+/* Điện thoại nhỏ 320px - 359px */
+@media (max-width: 359.98px) {
+    .dtd-header-logo {
+        height: 32px;
+    }
+
+    .dtd-header-tagline {
+        display: none;
+    }
+
+    .dtd-account-name {
+        max-width: 56px;
+    }
+
+    .dtd-header .btn-sm {
+        padding-left: 0.55rem !important;
+        padding-right: 0.55rem !important;
+        font-size: 0.8rem;
+    }
+
+    .dtd-product-grid {
+        --bs-gutter-x: 0.5rem;
+        --bs-gutter-y: 0.5rem;
+    }
+
+    .dtd-product-thumb {
+        height: 132px;
+        padding: 0.55rem 0.45rem 0.35rem;
+    }
+
+    .dtd-product-thumb img {
+        max-height: 108px;
+    }
+
+    .dtd-product-title {
+        font-size: 0.82rem;
+    }
+
+    .dtd-price-now {
+        font-size: 0.88rem;
+    }
+
+    .dtd-discount-badge {
+        top: 6px;
+        left: 6px;
+        font-size: 0.68rem;
+        padding: 0.15rem 0.38rem;
+    }
+}
 

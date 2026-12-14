@@ -80,7 +80,7 @@ $queryBase = [
 
 <!-- LƯỚI SẢN PHẨM -->
 <?php if (!empty($products)): ?>
-    <div class="row g-3">
+    <div class="row g-3 dtd-product-grid">
         <?php foreach ($products as $product): ?>
             <div class="col-6 col-md-4 col-lg-3">
                 <?php require APP_PATH . '/client/partials/product_card.php'; ?>
@@ -91,7 +91,7 @@ $queryBase = [
     <!-- PHÂN TRANG -->
     <?php if ($totalPages > 1): ?>
         <nav class="mt-4 d-flex justify-content-center" aria-label="Phân trang sản phẩm">
-            <ul class="pagination">
+            <ul class="pagination flex-wrap justify-content-center gap-1">
                 <?php for ($i = 1; $i <= $totalPages; $i++): ?>
                     <?php
                     $params         = array_filter($queryBase, fn($v) => $v !== '' && $v !== null);

@@ -107,7 +107,7 @@
                                     <?= viewE($orderBadge['label']) ?>
                                 </span>
                             </td>
-                            <td>
+                              <td>
                                 <?php if (!empty($order['active_employee_name'])): ?>
                                     <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">
                                         <i class="bi bi-person-check me-1"></i><?= viewE($order['active_employee_name']) ?>

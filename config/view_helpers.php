@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Các hàm dùng chung cơ bản cho giao diện Client và Employee
  * (Session, URL, hiển thị an toàn, định dạng tiền, CSRF và trạng thái đơn hàng)
@@ -48,14 +49,14 @@ function viewUrl($route = '/')
     $query = (isset($parts[1]) && $parts[1] !== '') ? '&' . $parts[1] : '';
 
     if (str_starts_with($path, '/admin')) {
-        return $base . '/admin/index.php?route=' . rawurlencode($path) . $query;
+        return $base . '/admin/index.php?route=' . $path . $query;
     }
 
     if (str_starts_with($path, '/employee')) {
-        return $base . '/employee/index.php?route=' . rawurlencode($path) . $query;
+        return $base . '/employee/index.php?route=' . $path . $query;
     }
 
-    return $base . '/index.php?route=' . rawurlencode($path) . $query;
+    return $base . '/index.php?route=' . $path . $query;
 }
 
 /**
@@ -189,10 +190,10 @@ function isLoggedIn()
 /**
  * Bắt buộc đăng nhập trước khi vào các chức năng cá nhân / đặt hàng
  */
-function requireClientLogin()
+function requireClientLogin($message = 'Vui lòng đăng nhập để tiếp tục.')
 {
     if (!isLoggedIn()) {
-        setFlash('danger', 'Vui lòng đăng nhập để tiếp tục.');
+        setFlash('danger', $message);
         header('Location: ' . viewUrl('/login'));
         exit;
     }

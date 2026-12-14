@@ -2,7 +2,7 @@
 $currentUserId = (int) ($currentUserId ?? $currentUser['user_id'] ?? $currentUser['id'] ?? 0);
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <h1 class="h4 fw-bold mb-0">Chi tiết tài khoản #<?= (int) $targetUser['id'] ?></h1>
     <a href="<?= viewUrl('/admin/users') ?>" class="btn btn-outline-secondary btn-sm">Quay lại danh sách</a>
 </div>

@@ -54,7 +54,7 @@ $qrImageUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=' .
                                 src="<?= viewE($qrImageUrl) ?>"
                                 alt="Mã QR thanh toán mô phỏng <?= viewE($order['order_code']) ?>"
                                 class="img-fluid bg-white p-2 rounded border"
-                                style="width: 220px; height: 220px; object-fit: contain;"
+                                style="width: 220px; max-width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: contain;"
                                 onerror="this.classList.add('d-none'); document.getElementById('qrFallbackSvg').classList.remove('d-none');"
                             >
                             <!-- Fallback SVG nội bộ nếu máy không có Internet -->

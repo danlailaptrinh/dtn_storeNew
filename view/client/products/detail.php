@@ -109,7 +109,7 @@ $variantsJson = json_encode($variants, JSON_UNESCAPED_UNICODE);
                     </div>
 
                     <!-- Form Thêm vào giỏ hàng (lưu đúng variant_id) -->
-                    <form action="<?= viewUrl('/cart/add') ?>" method="POST" class="d-flex flex-wrap align-items-center gap-3">
+                    <form action="<?= viewUrl('/cart/add') ?>" method="POST" class="d-flex flex-wrap align-items-center gap-3 dtd-add-cart-form">
                         <?= viewCsrfField() ?>
                         <input type="hidden" name="variant_id" id="selectedVariantId" value="">
 

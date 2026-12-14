@@ -1,7 +1,7 @@
 <?php
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <h1 class="h4 fw-bold mb-0">Thêm điện thoại mới</h1>
     <a href="<?= viewUrl('/admin/products') ?>" class="btn btn-outline-secondary btn-sm">Quay lại</a>
 </div>
@@ -99,15 +99,15 @@
                     <p class="small text-muted mb-3">Sau khi lưu, bạn có thể thêm nhiều tổ hợp RAM / Dung lượng / Màu sắc khác.</p>
 
                     <div class="row g-2 mb-2">
-                        <div class="col-4">
+                        <div class="col-12 col-sm-4">
                             <label class="form-label small fw-semibold">RAM (GB) <span class="text-danger">*</span></label>
                             <input type="number" name="init_ram" class="form-control form-control-sm" min="0" placeholder="8" required>
                         </div>
-                        <div class="col-4">
+                        <div class="col-12 col-sm-4">
                             <label class="form-label small fw-semibold">Dung lượng (GB) <span class="text-danger">*</span></label>
                             <input type="number" name="init_storage" class="form-control form-control-sm" min="1" placeholder="256" required>
                         </div>
-                        <div class="col-4">
+                        <div class="col-12 col-sm-4">
                             <label class="form-label small fw-semibold">Màu sắc <span class="text-danger">*</span></label>
                             <input type="text" name="init_color" class="form-control form-control-sm" placeholder="VD: Đen" required>
                         </div>
@@ -119,11 +119,11 @@
                     </div>
 
                     <div class="row g-2 mb-3">
-                        <div class="col-6">
+                        <div class="col-12 col-sm-6">
                             <label class="form-label small fw-semibold">Giá bán (VNĐ) <span class="text-danger">*</span></label>
                             <input type="number" name="init_sale_price" class="form-control form-control-sm" min="0" step="1000" placeholder="29990000" required>
                         </div>
-                        <div class="col-6">
+                        <div class="col-12 col-sm-6">
                             <label class="form-label small fw-semibold">Số lượng tồn <span class="text-danger">*</span></label>
                             <input type="number" name="init_stock" class="form-control form-control-sm" min="0" placeholder="10" required>
                         </div>

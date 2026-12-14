@@ -13,6 +13,8 @@ class CartController
      */
     public function index()
     {
+        requireClientLogin('Vui lòng đăng nhập để sử dụng chức năng giỏ hàng.');
+
         $navCategories = getVisibleCategories();
         $sessionCart   = (isset($_SESSION['cart']) && is_array($_SESSION['cart'])) ? $_SESSION['cart'] : [];
 
@@ -76,6 +78,8 @@ class CartController
      */
     public function add()
     {
+        requireClientLogin('Vui lòng đăng nhập để sử dụng chức năng giỏ hàng.');
+
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             header('Location: ' . viewUrl('/cart'));
             exit;
@@ -138,6 +142,8 @@ class CartController
      */
     public function update()
     {
+        requireClientLogin('Vui lòng đăng nhập để sử dụng chức năng giỏ hàng.');
+
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             header('Location: ' . viewUrl('/cart'));
             exit;
@@ -201,6 +207,8 @@ class CartController
      */
     public function remove()
     {
+        requireClientLogin('Vui lòng đăng nhập để sử dụng chức năng giỏ hàng.');
+
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             header('Location: ' . viewUrl('/cart'));
             exit;

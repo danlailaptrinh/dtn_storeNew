@@ -109,7 +109,7 @@
                 <div class="card-body p-4">
                     <div class="d-flex flex-column gap-3 mb-3">
                         <?php foreach ($items as $item): ?>
-                            <div class="d-flex align-items-center gap-3 pb-3 border-bottom">
+                            <div class="d-flex flex-wrap align-items-center gap-2 gap-sm-3 pb-3 border-bottom">
                                 <img
                                     src="<?= viewImage($item['primary_image']) ?>"
                                     alt="<?= viewE($item['product_name']) ?>"

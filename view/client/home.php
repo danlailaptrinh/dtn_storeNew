@@ -16,7 +16,7 @@ $pendingReviewProducts = $pendingReviewProducts ?? [];
         </div>
         <div class="d-flex flex-wrap gap-2">
             <?php foreach ($pendingReviewProducts as $item): ?>
-                <div class="bg-white border rounded-2 px-3 py-2 d-flex align-items-center gap-2 small">
+                <div class="bg-white border rounded-2 px-3 py-2 d-flex flex-wrap align-items-center gap-2 small">
                     <span class="fw-semibold text-dark"><?= viewE($item['product_name']) ?></span>
                     <span class="text-muted">(Đơn #<?= viewE($item['order_code']) ?>)</span>
                     <a href="<?= viewUrl('/product/' . $item['product_slug']) ?>#reviews" class="btn btn-dtd btn-sm py-0 px-2">
@@ -85,7 +85,7 @@ $pendingReviewProducts = $pendingReviewProducts ?? [];
             Xem tất cả <i class="bi bi-chevron-right"></i>
         </a>
     </div>
-    <div class="row g-3">
+    <div class="row g-3 dtd-product-grid">
         <?php foreach ($featuredProducts as $product): ?>
             <div class="col-6 col-md-4 col-lg-3">
                 <?php require APP_PATH . '/client/partials/product_card.php'; ?>
@@ -102,7 +102,7 @@ $pendingReviewProducts = $pendingReviewProducts ?? [];
             Xem tất cả <i class="bi bi-chevron-right"></i>
         </a>
     </div>
-    <div class="row g-3">
+    <div class="row g-3 dtd-product-grid">
         <?php foreach ($promoProducts as $product): ?>
             <div class="col-6 col-md-4 col-lg-3">
                 <?php require APP_PATH . '/client/partials/product_card.php'; ?>
@@ -119,7 +119,7 @@ $pendingReviewProducts = $pendingReviewProducts ?? [];
             Xem tất cả <i class="bi bi-chevron-right"></i>
         </a>
     </div>
-    <div class="row g-3">
+    <div class="row g-3 dtd-product-grid">
         <?php foreach ($newestProducts as $product): ?>
             <div class="col-6 col-md-4 col-lg-3">
                 <?php require APP_PATH . '/client/partials/product_card.php'; ?>
@@ -136,7 +136,7 @@ $pendingReviewProducts = $pendingReviewProducts ?? [];
             Xem tất cả <i class="bi bi-chevron-right"></i>
         </a>
     </div>
-    <div class="row g-3">
+    <div class="row g-3 dtd-product-grid">
         <?php foreach ($bestSellingProducts as $product): ?>
             <div class="col-6 col-md-4 col-lg-3">
                 <?php require APP_PATH . '/client/partials/product_card.php'; ?>

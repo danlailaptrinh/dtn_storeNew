@@ -9,7 +9,7 @@ $images = is_array($images ?? null) ? $images : [];
         <h1 class="h4 fw-bold mb-1">Quản lý hình ảnh: <?= viewE($product['product_name'] ?? $product['name'] ?? '') ?></h1>
         <p class="text-muted small mb-0">Thương hiệu: <strong><?= viewE($product['category_name'] ?? $product['brand'] ?? '') ?></strong></p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
         <a href="<?= viewUrl('/admin/products/' . $productId . '/variants') ?>" class="btn btn-outline-dark btn-sm">
             <i class="bi bi-cpu me-1"></i>Quản lý biến thể
         </a>
